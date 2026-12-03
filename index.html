@@ -229,6 +229,11 @@ h2 { font-size: 14px; font-weight: 600; letter-spacing: .1em; text-transform: up
 #luz-monitores { opacity: .7; transition: opacity .6s; }
 #escena.est-chambeando #luz-monitores { opacity: 1; }
 #av-burbuja text { font-family: var(--f-display); font-weight: 700; font-size: 13px; fill: #f2f2f4; }
+/* Avatar 3D encima del cuarto dibujado. Si el 3D no carga, se queda el personaje dibujado. */
+#av3d { position: absolute; display: block; pointer-events: none; }
+#escena.av3d #av-piernas, #escena.av3d #av-cuerpo-anim, #escena.av3d #aura, #escena.av3d #avatar > ellipse { display: none; }
+#escena.est-dormir #av3d { filter: brightness(.6); }
+html.av3d-on .escena-nota { display: none; }
 .est-ops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .est-op { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); font-weight: 600; font-size: 16px; text-align: left; }
 .est-op[aria-pressed="true"] { border-color: var(--accent-fg); box-shadow: inset 0 0 0 1px var(--accent-fg); color: var(--accent-fg); }
@@ -616,6 +621,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       <rect id="capa-noche" width="390" height="844" fill="#02030a"/>
       <rect width="390" height="844" fill="url(#gVineta)"/>
     </svg>
+    <canvas id="av3d" hidden></canvas>
   </div>
 
   <header class="hud">
@@ -770,7 +776,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
      CONFIGURACIÓN DEL JUEGO: ajusta aquí los valores después de probarlos
      ===================================================================== */
   const GAME = {
-    version: '0.2.5',
+    version: '0.2.6',
     xpPorPrioridad: { baja: 10, media: 20, alta: 35 },
     // XP para pasar del nivel N al N+1 = nivelBase + nivelIncremento × (N − 1)
     nivelBase: 100,
@@ -783,6 +789,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   const SCHEMA_VERSION = 6; // v2: estado «cancelada», horaFin, estado del avatar y su registro · v3: cierres del día y plantilla · v4: sesiones · v5: hábitos, marcas y registro del día · v6: series de misiones (items[].serie) y hora de hábitos
 
   // Estados del avatar: solo cambian la escena y se registran con hora. Nunca dan XP.
+  let AV3D = null; // avatar 3D de Inicio (se monta al final, ver «Avatar 3D en Inicio»)
   const ESTADOS = [
     { id: 'chill', nombre: 'Chill', c: '#63c08a', burbuja: 'Chill' },
     { id: 'chambeando', nombre: 'Chambeando', c: '#d8575d', burbuja: 'Chambeando' },
@@ -1347,6 +1354,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   function pintarEscena(est) {
     const esc_ = document.getElementById('escena');
     for (const e of ESTADOS) esc_.classList.toggle('est-' + e.id, e.id === est.id);
+    if (AV3D) AV3D.estado(est.id);
     const txt = document.getElementById('av-burbuja-txt');
     txt.textContent = est.burbuja;
     const w = Math.max(56, est.burbuja.length * 8.4 + 26);
@@ -1610,10 +1618,10 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       <div class="sec"><h2>Zona de cuidado</h2>
         <div class="panel"><div class="btns"><button class="btn danger" data-act="borrar-todo">Borrar todos mis datos</button></div></div>
       </div>
-      <div class="sec"><h2>Laboratorio</h2>
+      <div class="sec"><h2>Tu avatar</h2>
         <div class="panel">
-          <p><strong>Prueba de avatar 3D.</strong> Avatar caricatura con sudadera, pants y tenis: reposo, sentado, saludo, festejo al subir de nivel y cambio de look. Es una página aparte: no toca tus datos.</p>
-          <div class="btns"><a class="btn primary" href="./avatar-prueba.html" style="text-decoration:none;display:inline-flex;align-items:center">Abrir la prueba</a></div>
+          <p>Cambia el look de tu avatar (piel, pelo, gorra, sudadera, pants y tenis) y pruébale los movimientos. El look se guarda en este teléfono y sale en Inicio.</p>
+          <div class="btns"><a class="btn primary" href="./avatar-prueba.html" style="text-decoration:none;display:inline-flex;align-items:center">🎨 Cambiar look</a></div>
         </div>
       </div>
       <div class="sec"><h2>Cómo estás abriendo LIFE</h2>
@@ -1643,6 +1651,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     const enInicio = S.vista === 'inicio';
     document.documentElement.classList.toggle('en-inicio', enInicio);
     document.getElementById('escena').hidden = !enInicio;
+    if (AV3D) AV3D.revisar();
     renderHud();
     renderSesionPill();
     for (const v of VISTAS) document.getElementById('v-' + v).hidden = v !== S.vista;
@@ -1701,6 +1710,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     setTimeout(() => el.remove(), 900);
     const p = document.getElementById('hud-lvl');
     p.classList.remove('flash'); void p.offsetWidth; p.classList.add('flash');
+    if (AV3D) AV3D.saludar();
   }
   function celebrarNivel(nivel) {
     const b = document.createElement('div');
@@ -1711,6 +1721,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     const av = document.getElementById('avatar'), au = document.getElementById('aura');
     for (const [el, c] of [[av, 'subir'], [au, 'activa']]) { el.classList.remove(c); void el.getBoundingClientRect(); el.classList.add(c); }
     setTimeout(() => { av.classList.remove('subir'); au.classList.remove('activa'); }, 1100);
+    if (AV3D) AV3D.festejar();
   }
 
   /* ===== Hojas ===== */
@@ -2658,9 +2669,90 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     document.getElementById('banner-instalar').hidden = !(esIOS && modoApp() === 'navegador' && location.protocol === 'https:' && !visto);
   })();
 
+  /* ===== Avatar 3D en Inicio =====
+     Se carga después de pintar la app (no la frena). Si el teléfono no soporta 3D o el archivo no carga,
+     se queda el personaje dibujado. Solo se anima con Inicio en pantalla, a 30 cuadros por segundo, para cuidar la batería. */
+  const POSE_DE_ESTADO = { chill: 'reposo', chambeando: 'sentado', descanso: 'descanso', comiendo: 'comiendo', ejercicio: 'ejercicio', dormir: 'dormir' };
+  async function cargarAvatar3D() {
+    if (modoApp() === 'marco') return; // el visor de claude.ai no deja cargar módulos aparte
+    try {
+      const mod = await import('./avatar3d.js');
+      AV3D = montarAvatar3D(mod);
+    } catch (e) { console.warn('Avatar 3D no disponible; se queda el dibujo.', e); AV3D = null; }
+  }
+  function montarAvatar3D(mod) {
+    const { THREE } = mod;
+    const escenaEl = document.getElementById('escena'), canvas = document.getElementById('av3d');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
+    renderer.setClearColor(0x000000, 0);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.95;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(30, 0.5, 0.1, 20);
+    // Luces del cuarto: ambiente de noche, LED rojo arriba a la izquierda y monitores azules a la derecha.
+    scene.add(new THREE.HemisphereLight('#d6ddff', '#2a1a1e', 1.1));
+    const key = new THREE.DirectionalLight('#fff1e0', 1.8); key.position.set(1.5, 3.5, 3.5); scene.add(key);
+    const led = new THREE.DirectionalLight('#ff2a35', 2.6); led.position.set(-3, 3, -2); scene.add(led);
+    const monitor = new THREE.DirectionalLight('#5f9bff', 1.3); monitor.position.set(3, 1.2, 1); scene.add(monitor);
+    const sombra = mod.crearSombra(); scene.add(sombra);
+    const av = mod.crearAvatar(); scene.add(av.raiz);
+    av.raiz.rotation.y = 0.28; // voltea un poco hacia los monitores
+    av.poner(POSE_DE_ESTADO[datos.ajustes.estadoAvatar.id] || 'reposo');
+
+    // El cuarto es un SVG de 390×844 que llena la pantalla recortando ("slice").
+    // El lienzo 3D se coloca donde estaba el personaje dibujado, sin importar el tamaño del teléfono.
+    const CAJA = { x: -26, y: 250, w: 264, h: 512 }; // un poco a la izquierda para que el panel de misiones no le tape la cara
+    function ajustar() {
+      const W = escenaEl.clientWidth, H = escenaEl.clientHeight;
+      if (!W || !H) return;
+      const s = Math.max(W / 390, H / 844), ox = (W - 390 * s) / 2, oy = (H - 844 * s) / 2;
+      const w = CAJA.w * s, h = CAJA.h * s;
+      Object.assign(canvas.style, { left: (ox + CAJA.x * s) + 'px', top: (oy + CAJA.y * s) + 'px', width: w + 'px', height: h + 'px' });
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.position.set(0, 1.0, 4.3);
+      camera.lookAt(0, 0.93, 0);
+      camera.updateProjectionMatrix();
+    }
+    const reloj = new THREE.Clock();
+    let acum = 0, corriendo = false;
+    function cuadro() {
+      const dt = Math.min(reloj.getDelta(), 0.1);
+      acum += dt;
+      if (acum < 1 / 31) return; // tope de 30 cuadros por segundo
+      const paso = Math.min(acum, 0.1); acum = 0;
+      const alto = av.actualizar(paso);
+      sombra.scale.setScalar(0.8 - alto * 1.4);
+      renderer.render(scene, camera);
+    }
+    function revisar() {
+      const debe = !escenaEl.hidden && !document.hidden;
+      if (debe === corriendo) return;
+      corriendo = debe;
+      if (debe) { ajustar(); reloj.getDelta(); renderer.setAnimationLoop(cuadro); } else renderer.setAnimationLoop(null);
+    }
+    window.addEventListener('resize', ajustar);
+    document.addEventListener('visibilitychange', revisar);
+    // Al volver de la pantalla del avatar, toma el look nuevo.
+    window.addEventListener('pageshow', () => av.setLook(mod.leerLook()));
+    canvas.hidden = false;
+    escenaEl.classList.add('av3d');
+    document.documentElement.classList.add('av3d-on');
+    revisar();
+    return {
+      revisar,
+      estado(id) { av.poner(POSE_DE_ESTADO[id] || 'reposo'); },
+      festejar() { av.momento('festejo', 2.6); },
+      saludar() { if (av.estado !== 'festejo') av.momento('saludo', 1.8); }
+    };
+  }
+
   /* ===== Arranque ===== */
   document.getElementById('banner-storage').hidden = storageOK;
   ir((location.hash || '#inicio').slice(1), true);
+  setTimeout(cargarAvatar3D, 150);
 
   // Solo para pruebas automáticas (no modifica nada)
   window.__LIFE = { GAME, SCHEMA_VERSION, get datos() { return datos; }, nivelDe, xpTotal, ahora, celebrarNivel, crearICS, utcDeTJ, migrar, modoApp, crearICSHabitos };
