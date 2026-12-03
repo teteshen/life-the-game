@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#08080a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>LIFE · Prueba de avatar 3D</title>
+<style>
+  :root { --bg: #08080a; --ink: #f2f2f4; --muted: #9a9aa3; --accent: #b3262d; --glass: rgba(18, 18, 22, .72); --line: rgba(255, 255, 255, .12); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; overscroll-behavior: none; }
+  #escena { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .top { position: fixed; top: 0; left: 0; right: 0; padding: calc(env(safe-area-inset-top) + 10px) 16px 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none; }
+  .top > * { pointer-events: auto; }
+  .marca { font-weight: 800; letter-spacing: .04em; font-size: 15px; }
+  .marca small { display: block; font-weight: 600; letter-spacing: .14em; font-size: 10px; color: var(--accent); text-transform: uppercase; }
+  .volver { color: var(--ink); text-decoration: none; font-weight: 600; font-size: 14px; padding: 10px 14px; border-radius: 12px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); min-height: 44px; display: inline-flex; align-items: center; }
+  .diag { position: fixed; left: 16px; top: calc(env(safe-area-inset-top) + 64px); font: 600 11px/1.5 ui-monospace, Menlo, monospace; color: var(--muted); background: var(--glass); border: 1px solid var(--line); border-radius: 10px; padding: 6px 9px; }
+  .panel { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(env(safe-area-inset-bottom) + 14px); background: linear-gradient(to top, rgba(8, 8, 10, .96) 60%, rgba(8, 8, 10, 0)); }
+  .panel p { margin: 0 0 10px; font-size: 13px; color: var(--muted); text-align: center; }
+  .btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  button { font: inherit; min-height: 52px; border-radius: 14px; border: 1px solid var(--line); background: #141418; color: var(--ink); font-weight: 700; font-size: 15px; }
+  button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  button.nivel { grid-column: 1 / -1; background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .45; }
+  .cargando { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: var(--muted); font-size: 15px; }
+  .cargando b { display: block; color: var(--ink); font-size: 18px; margin-bottom: 6px; }
+  .nivel-pop { position: fixed; left: 50%; top: 17%; transform: translate(-50%, -50%) scale(.6); opacity: 0; pointer-events: none; text-align: center; transition: transform .35s cubic-bezier(.2, 1.4, .4, 1), opacity .25s; }
+  .nivel-pop.on { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  .nivel-pop small { display: block; font-weight: 700; letter-spacing: .2em; font-size: 12px; color: #ff6a70; text-transform: uppercase; }
+  .nivel-pop b { display: block; font-size: 46px; font-weight: 900; letter-spacing: .02em; text-shadow: 0 0 24px rgba(179, 38, 45, .8); }
+  @media (prefers-reduced-motion: reduce) { .nivel-pop { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="escena" aria-label="Avatar 3D de prueba. Arrastra para girarlo."></canvas>
+<div class="top">
+  <div class="marca">LIFE <small>Prueba de avatar 3D</small></div>
+  <a class="volver" href="./">‹ Volver a LIFE</a>
+</div>
+<div class="diag" id="diag">Cargando…</div>
+<div class="cargando" id="cargando"><div><b>Cargando tu avatar…</b>Son como 1.3 MB. Solo la primera vez tarda.</div></div>
+<div class="nivel-pop" id="pop" aria-live="polite"><small>Subiste de nivel</small><b>NIVEL 2</b></div>
+<div class="panel">
+  <p>Arrastra para girarlo. Es una prueba: tu app y tus datos no cambian.</p>
+  <div class="btns">
+    <button data-anim="reposo" aria-pressed="true" disabled>Reposo</button>
+    <button data-anim="sentado" aria-pressed="false" disabled>Sentado</button>
+    <button data-anim="giro" aria-pressed="false" disabled>Girar solo</button>
+    <button class="nivel" data-anim="nivel" disabled>▲ Probar «subir de nivel»</button>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+<script type="module">
+// Personaje: «Universal Base Characters» y animaciones «Universal Animation Library» de Quaternius (licencia CC0).
+// Motor 3D: three.js r160 (licencia MIT), copiado en ./vendor para que funcione sin internet.
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/jsm/loaders/GLTFLoader.js';
+
+const t0 = performance.now();
+const diag = document.getElementById('diag');
+const canvas = document.getElementById('escena');
+function falla(msg) { document.getElementById('cargando').innerHTML = `<div><b>No se pudo cargar</b>${msg}</div>`; diag.textContent = 'Error'; }
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+} catch (e) { falla('Este navegador no soporta 3D (WebGL).'); throw e; }
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0b0b0f');
+scene.fog = new THREE.Fog('#0b0b0f', 6, 14);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+
+// Luces: ambiente frío, principal cálida y contraluz rojo (estética de LIFE de noche).
+scene.add(new THREE.HemisphereLight('#c9d4ff', '#1a1014', 0.9));
+const key = new THREE.DirectionalLight('#fff1e0', 2.2); key.position.set(2.5, 4, 3); scene.add(key);
+const rim = new THREE.DirectionalLight('#ff2a35', 2.6); rim.position.set(-3, 2.5, -3); scene.add(rim);
+const fill = new THREE.DirectionalLight('#7f8cff', 0.6); fill.position.set(-3, 1.5, 2); scene.add(fill);
+
+// Piso: disco oscuro con sombra suave dibujada (sin sombras en tiempo real, para ahorrar batería).
+const sombraTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(0,0,0,.65)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+const piso = new THREE.Mesh(new THREE.CircleGeometry(3.2, 48), new THREE.MeshStandardMaterial({ color: '#15151b', roughness: .95 }));
+piso.rotation.x = -Math.PI / 2; scene.add(piso);
+const aro = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.66, 64), new THREE.MeshBasicMaterial({ color: '#b3262d', transparent: true, opacity: .55 }));
+aro.rotation.x = -Math.PI / 2; aro.position.y = 0.004; scene.add(aro);
+const sombra = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: sombraTex, transparent: true, depthWrite: false }));
+sombra.rotation.x = -Math.PI / 2; sombra.position.y = 0.006; scene.add(sombra);
+
+// Ropa urbana pintada encima del cuerpo base, según el hueso que mueve cada parte:
+// 0 piel · 1 sudadera · 2 pantalón · 3 tenis. Así la ropa sigue al cuerpo en cualquier animación.
+const ROPA = { sudadera: new THREE.Color('#17171b'), pantalon: new THREE.Color('#34405a'), tenis: new THREE.Color('#ededf0'), detalle: new THREE.Color('#b3262d') };
+function regionDeHueso(n) {
+  n = n.toLowerCase();
+  if (/^(foot|ball|toe)/.test(n)) return 3;
+  if (/^(pelvis|thigh|calf)/.test(n)) return 2;
+  if (/^(spine|clavicle|upperarm)/.test(n)) return 1; // playera: antebrazos descubiertos
+  return 0;
+}
+function vestir(mesh) {
+  const regiones = mesh.skeleton.bones.map(b => regionDeHueso(b.name));
+  const mat = mesh.material;
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uRegion = { value: regiones };
+    sh.uniforms.uSudadera = { value: ROPA.sudadera };
+    sh.uniforms.uPantalon = { value: ROPA.pantalon };
+    sh.uniforms.uTenis = { value: ROPA.tenis };
+    sh.uniforms.uDetalle = { value: ROPA.detalle };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>\nuniform float uRegion[${regiones.length}];\nvarying vec4 vRopa;`)
+      .replace('#include <skinbase_vertex>', `#include <skinbase_vertex>
+        vRopa = vec4(0.0);
+        for (int i = 0; i < 4; i++) { int r = int(uRegion[int(skinIndex[i])] + 0.5); vRopa[r] += skinWeight[i]; }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec4 vRopa;\nuniform vec3 uSudadera; uniform vec3 uPantalon; uniform vec3 uTenis; uniform vec3 uDetalle;`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float mx = max(max(vRopa.x, vRopa.y), max(vRopa.z, vRopa.w));
+        if (mx == vRopa.y) diffuseColor.rgb = uSudadera * (0.85 + 0.3 * diffuseColor.g);
+        else if (mx == vRopa.z) diffuseColor.rgb = uPantalon * (0.8 + 0.4 * diffuseColor.g);
+        else if (mx == vRopa.w) diffuseColor.rgb = uTenis;`);
+  };
+  mat.needsUpdate = true;
+}
+
+// Silla gamer sencilla para la animación de sentado (se ve solo en esa).
+const silla = new THREE.Group();
+{
+  const negro = new THREE.MeshStandardMaterial({ color: '#16161b', roughness: .6 });
+  const rojo = new THREE.MeshStandardMaterial({ color: '#8f1d23', roughness: .5 });
+  const asiento = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.09, 0.52), negro); asiento.position.set(0, 0.47, 0); silla.add(asiento);
+  const respaldo = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.78, 0.09), negro); respaldo.position.set(0, 0.9, -0.27); respaldo.rotation.x = -0.12; silla.add(respaldo);
+  const franja = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.74, 0.095), rojo); franja.position.copy(respaldo.position); franja.rotation.x = -0.12; franja.position.z += 0.002; silla.add(franja);
+  const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.36, 12), negro); poste.position.set(0, 0.25, 0); silla.add(poste);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 5), negro); base.position.set(0, 0.06, 0); silla.add(base);
+}
+silla.visible = false;
+silla.position.set(0, -0.04, -0.12);
+
+const loader = new GLTFLoader();
+const cargar = url => new Promise((ok, mal) => loader.load(url, ok, undefined, mal));
+const raiz = new THREE.Group(); scene.add(raiz);
+let mixer, acciones = {}, actual = null, giraSolo = false;
+
+try {
+  const [cuerpo, pelo, anims] = await Promise.all([
+    cargar('./avatar/cuerpo.gltf'), cargar('./avatar/pelo.gltf'),
+    fetch('./avatar/animaciones.json').then(r => { if (!r.ok) throw new Error('animaciones ' + r.status); return r.json(); })
+  ]);
+  const modelo = cuerpo.scene;
+  let piel = null;
+  modelo.traverse(o => { if (o.isSkinnedMesh) { o.frustumCulled = false; if (!piel || o.geometry.attributes.position.count > piel.geometry.attributes.position.count) piel = o; } });
+  vestir(piel);
+  // Pelo y cejas: se amarran al esqueleto del cuerpo por nombre de hueso.
+  const huesos = {}; piel.skeleton.bones.forEach(b => huesos[b.name] = b);
+  // Las cejas vienen dentro del cuerpo con la textura del pelo; sin transparencia se ven blancas, así que van en color sólido.
+  modelo.traverse(o => { if (o.isMesh && o.material && /hair/i.test(o.material.name)) o.material = new THREE.MeshStandardMaterial({ color: '#17100c', roughness: 1 }); });
+  const mallas = []; pelo.scene.traverse(o => { if (o.isSkinnedMesh) mallas.push(o); });
+  for (const m of mallas) {
+    const bones = m.skeleton.bones.map(b => huesos[b.name] || b);
+    m.bind(new THREE.Skeleton(bones, m.skeleton.boneInverses), m.bindMatrix);
+    m.frustumCulled = false;
+    m.material.color = new THREE.Color('#2a1d16');
+    piel.parent.add(m);
+  }
+  raiz.add(modelo);
+  raiz.add(silla);
+  // Escala y centro a partir del tamaño real del modelo (mide ~1.8 m).
+  const caja = new THREE.Box3().setFromObject(modelo);
+  const alto = caja.max.y - caja.min.y || 1.8;
+  const esc = 1.8 / alto;
+  modelo.scale.multiplyScalar(esc);
+  modelo.position.y -= caja.min.y * esc;
+  mixer = new THREE.AnimationMixer(modelo);
+  const clips = anims.map(a => THREE.AnimationClip.parse(a));
+  const porNombre = n => clips.find(c => c.name === n);
+  acciones.reposo = mixer.clipAction(porNombre('Idle_Loop'));
+  acciones.sentado = mixer.clipAction(porNombre('Sitting_Idle_Loop'));
+  acciones.baile = mixer.clipAction(porNombre('Dance_Loop'));
+  acciones.reposo.play(); actual = acciones.reposo;
+  document.getElementById('cargando').remove();
+  document.querySelectorAll('button[data-anim]').forEach(b => b.disabled = false);
+  diag.dataset.carga = ((performance.now() - t0) / 1000).toFixed(1);
+} catch (e) {
+  console.error(e);
+  falla('Revisa tu conexión y vuelve a abrir la página. (' + (e && e.message ? e.message : e) + ')');
+}
+
+function poner(nombre, fade = 0.35) {
+  const sig = acciones[nombre];
+  if (!sig || sig === actual) return;
+  sig.reset().play();
+  if (actual) actual.crossFadeTo(sig, fade, false);
+  actual = sig;
+  silla.visible = nombre === 'sentado';
+}
+const pop = document.getElementById('pop');
+let nivel = 1, finBaile = null;
+document.querySelector('.btns').addEventListener('click', e => {
+  const b = e.target.closest('button[data-anim]');
+  if (!b || !mixer) return;
+  const a = b.dataset.anim;
+  if (a === 'giro') { giraSolo = !giraSolo; b.setAttribute('aria-pressed', String(giraSolo)); return; }
+  if (a === 'nivel') {
+    nivel++; pop.querySelector('b').textContent = 'NIVEL ' + nivel;
+    pop.classList.add('on'); setTimeout(() => pop.classList.remove('on'), 2200);
+    if (navigator.vibrate) navigator.vibrate(40);
+    const volverA = actual === acciones.sentado ? 'sentado' : 'reposo';
+    poner('baile', 0.25);
+    clearTimeout(finBaile); finBaile = setTimeout(() => poner(volverA, 0.5), 3000);
+    return;
+  }
+  document.querySelectorAll('button[data-anim="reposo"], button[data-anim="sentado"]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  clearTimeout(finBaile);
+  poner(a);
+});
+
+// Girar con el dedo.
+let arrastre = null, rotY = -0.35, velY = 0;
+canvas.addEventListener('pointerdown', e => { arrastre = { x: e.clientX }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => { if (!arrastre) return; const dx = e.clientX - arrastre.x; arrastre.x = e.clientX; rotY += dx * 0.012; velY = dx * 0.012; });
+canvas.addEventListener('pointerup', () => { arrastre = null; });
+canvas.addEventListener('pointercancel', () => { arrastre = null; });
+
+function ajustar() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  // Encuadre: cuerpo completo arriba del panel de botones.
+  const vertical = w / h < 1;
+  camera.fov = vertical ? 30 : 24;
+  camera.position.set(0, 1.1, vertical ? 5.4 : 5.2);
+  camera.lookAt(0, vertical ? 0.62 : 0.9, 0);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', ajustar); ajustar();
+
+const reloj = new THREE.Clock();
+let frames = 0, acum = 0;
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(reloj.getDelta(), 0.1);
+  if (mixer) mixer.update(dt);
+  if (!arrastre) { if (giraSolo) rotY += dt * 0.6; else { rotY += velY; velY *= 0.92; } }
+  raiz.rotation.y = rotY;
+  aro.material.opacity = 0.4 + 0.15 * Math.sin(performance.now() / 600);
+  renderer.render(scene, camera);
+  frames++; acum += dt;
+  if (acum >= 1) { diag.textContent = `${Math.round(frames / acum)} FPS${diag.dataset.carga ? ' · cargó en ' + diag.dataset.carga + ' s' : ''}`; frames = 0; acum = 0; }
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) reloj.getDelta(); });
+</script>
+</body>
+</html>

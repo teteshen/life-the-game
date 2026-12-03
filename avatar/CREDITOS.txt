@@ -1,0 +1,9 @@
+Personaje: "Universal Base Characters" (versión Standard gratuita) de Quaternius — https://quaternius.com
+Animaciones: "Universal Animation Library" (versión Standard gratuita) de Quaternius.
+Licencia de ambos: CC0 1.0 (dominio público) — https://creativecommons.org/publicdomain/zero/1.0/
+
+Cambios hechos para LIFE THE GAME: texturas reducidas a JPG, sin mapas normal/rugosidad,
+solo 3 animaciones (Idle_Loop, Dance_Loop, Sitting_Idle_Loop) pasadas a JSON de three.js,
+ropa pintada por código según el hueso (no es parte del modelo original).
+
+Motor 3D: three.js r160 (licencia MIT), ver ../vendor/THREE_LICENSE.txt
