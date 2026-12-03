@@ -286,6 +286,9 @@ button.mstat { width: 100%; padding: 0; border: 0; background: none; color: inhe
 .chips.escala .chip small { font-size: 10px; font-weight: 500; line-height: 1.1; text-align: center; }
 .chips.dias .chip { width: 44px; padding: 0; }
 .pm-link.solo { margin-top: 4px; }
+.serie-box { margin-top: 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: var(--r); }
+.serie-box .sheet-actions { margin-top: 8px; }
+.hab-hora { display: flex; gap: 6px; flex-wrap: wrap; }
 .dias-reg { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .dias-reg li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--line); font-size: 14px; }
 .dias-reg li span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
@@ -685,6 +688,25 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       <span class="lbl">Categoría</span>
       <div class="chips" id="f-cats"></div>
     </div>
+    <div class="field" id="f-rep-campo">
+      <span class="lbl">Repetir</span>
+      <div class="chips" role="group" aria-label="Repetir">
+        <button type="button" class="chip" data-act="f-rep" data-v="no">No</button>
+        <button type="button" class="chip" data-act="f-rep" data-v="diario">Diario</button>
+        <button type="button" class="chip" data-act="f-rep" data-v="lv">Lun a vie</button>
+        <button type="button" class="chip" data-act="f-rep" data-v="dias">Elegir días</button>
+      </div>
+      <div id="f-rep-mas" hidden>
+        <div class="chips dias" id="f-rep-dias" role="group" aria-label="Días" style="margin-top:8px"></div>
+        <span class="lbl" style="display:block;margin-top:12px">Durante</span>
+        <div class="chips" role="group" aria-label="Durante">
+          <button type="button" class="chip" data-act="f-rep-sem" data-n="2">2 semanas</button>
+          <button type="button" class="chip" data-act="f-rep-sem" data-n="4">4 semanas</button>
+          <button type="button" class="chip" data-act="f-rep-sem" data-n="8">8 semanas</button>
+        </div>
+        <p class="hint" id="f-rep-txt"></p>
+      </div>
+    </div>
     <details class="mas" id="f-mas">
       <summary>Más opciones</summary>
       <div class="field"><span class="lbl">Prioridad</span><div class="chips" id="f-prios"></div></div>
@@ -748,7 +770,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
      CONFIGURACIÓN DEL JUEGO: ajusta aquí los valores después de probarlos
      ===================================================================== */
   const GAME = {
-    version: '0.2.2',
+    version: '0.2.3',
     xpPorPrioridad: { baja: 10, media: 20, alta: 35 },
     // XP para pasar del nivel N al N+1 = nivelBase + nivelIncremento × (N − 1)
     nivelBase: 100,
@@ -758,7 +780,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   };
   const TZ = 'America/Tijuana';
   const STORAGE_KEY = 'lifeTheGame.datos';
-  const SCHEMA_VERSION = 5; // v2: estado «cancelada», horaFin, estado del avatar y su registro · v3: cierres del día y plantilla · v4: sesiones · v5: hábitos, marcas y registro del día
+  const SCHEMA_VERSION = 6; // v2: estado «cancelada», horaFin, estado del avatar y su registro · v3: cierres del día y plantilla · v4: sesiones · v5: hábitos, marcas y registro del día · v6: series de misiones (items[].serie) y hora de hábitos
 
   // Estados del avatar: solo cambian la escena y se registran con hora. Nunca dan XP.
   const ESTADOS = [
@@ -875,6 +897,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       completadaEn: hecha ? (it.completadaEn || isoAhora()) : null,
       canceladaEn: estado === 'cancelada' ? (it.canceladaEn || isoAhora()) : null,
       plantilla: PLANT_IDS.includes(it.plantilla) ? it.plantilla : null,
+      serie: it.serie ? String(it.serie).slice(0, 64) : null,
       creadoEn: it.creadoEn || isoAhora(),
       actualizadoEn: it.actualizadoEn || isoAhora(),
       demo: !!it.demo
@@ -923,7 +946,8 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       .map(h => {
         let id = String(h.id || uid()); if (hIds.has(id)) id = uid(); hIds.add(id);
         const dias = [...new Set((Array.isArray(h.dias) ? h.dias : []).map(Number).filter(x => Number.isInteger(x) && x >= 0 && x <= 6))].sort();
-        return { id, nombre: String(h.nombre).trim().slice(0, 40), dias: dias.length ? dias : [0, 1, 2, 3, 4, 5, 6], activo: h.activo !== false, creadoEn: okISO(h.creadoEn) ? h.creadoEn : isoAhora() };
+        // v5 → v6: los hábitos no tenían hora; queda en null.
+        return { id, nombre: String(h.nombre).trim().slice(0, 40), dias: dias.length ? dias : [0, 1, 2, 3, 4, 5, 6], hora: reHora.test(h.hora) ? h.hora : null, activo: h.activo !== false, creadoEn: okISO(h.creadoEn) ? h.creadoEn : isoAhora() };
       })
       .slice(0, MAX_HABITOS);
     const vistosM = new Set();
@@ -1249,6 +1273,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       cancel ? '<span class="tag">Cancelada</span>' : '',
       it.esMision && !cancel && it.prioridad === 'alta' ? '<span class="tag alta">Alta</span>' : '',
       !it.esMision ? '<span class="tag">Actividad</span>' : '',
+      it.serie ? '<span class="tag" title="Se repite">↻ Repite</span>' : '',
       hecha ? `<span class="tag xp">+${it.xpOtorgado} XP</span>` : '',
       opc.conFecha ? `<span>${esc(etiquetaDia(it.fecha))}</span>` : '',
       it.demo ? '<span class="tag">Ejemplo</span>' : ''
@@ -1907,6 +1932,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       const h = id ? buscarHab(id) : null;
       S.hab.nombre = h ? h.nombre : '';
       S.hab.dias = h ? [...h.dias] : [0, 1, 2, 3, 4, 5, 6];
+      S.hab.hora = h ? h.hora : null;
     }
     pintarHabitos();
     abrirHoja('sheet-habitos');
@@ -1925,6 +1951,10 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
           <div class="chips dias" role="group" aria-label="Días">${DIAS_SEM.map((d, i) => `<button type="button" class="chip" data-act="hab-dia" data-d="${i}" aria-pressed="${g.dias.includes(i)}" aria-label="${['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'][i]}">${d}</button>`).join('')}</div>
           <div class="chips" style="margin-top:6px"><button type="button" class="chip" data-act="hab-dias" data-v="todos">Diario</button><button type="button" class="chip" data-act="hab-dias" data-v="lv">Lun a vie</button></div>
         </div>
+        <div class="field"><span class="lbl">Hora del recordatorio <small style="text-transform:none;letter-spacing:0;font-weight:500">(opcional)</small></span>
+          <div class="chips hab-hora"><input type="time" id="hab-hora" class="chip-input" step="300" value="${g.hora || ''}" aria-label="Hora del recordatorio"><button type="button" class="chip" data-act="hab-sinhora" aria-pressed="${!g.hora}">Sin hora</button></div>
+          <p class="hint">Con hora, puedes mandarlo al Calendario del iPhone para que te avise esos días.</p>
+        </div>
         <p class="form-err" id="hab-err" hidden></p>
         <div class="sheet-actions">
           ${h ? `<button type="button" class="btn" data-act="hab-archivar">${h.activo ? 'Pausar' : 'Reactivar'}</button><button type="button" class="btn danger" data-act="hab-eliminar">Eliminar</button>` : ''}
@@ -1932,7 +1962,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
         </div>`;
       return;
     }
-    const fila = h => { const c = cuentaHab(h, lunes, hoy); return `<li><button class="hab-edit" data-act="hab-editar" data-hab="${esc(h.id)}"><span><b>${esc(h.nombre)}</b><small>${textoDias(h.dias)}${h.activo ? ` · esta semana ${c.hechos}/${c.toca}` : ' · en pausa'}</small></span><span aria-hidden="true">›</span></button></li>`; };
+    const fila = h => { const c = cuentaHab(h, lunes, hoy); return `<li><button class="hab-edit" data-act="hab-editar" data-hab="${esc(h.id)}"><span><b>${esc(h.nombre)}</b><small>${textoDias(h.dias)}${h.hora ? ' · ' + h.hora : ''}${h.activo ? ` · esta semana ${c.hechos}/${c.toca}` : ' · en pausa'}</small></span><span aria-hidden="true">›</span></button></li>`; };
     const act = datos.habitos.filter(h => h.activo), pau = datos.habitos.filter(h => !h.activo);
     body.innerHTML = `
       <div class="grab"></div>
@@ -1940,6 +1970,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       <p class="hint">Se marcan en Misiones → Hoy. No dan XP ni rachas: solo te enseñan cómo vas.</p>
       ${act.length ? `<ul class="hab-lista">${act.map(fila).join('')}</ul>` : '<div class="empty-state"><span>Todavía no tienes hábitos.</span></div>'}
       ${pau.length ? `<div class="sec-head" style="margin-top:14px"><h2>En pausa</h2><span class="count">${pau.length}</span></div><ul class="hab-lista">${pau.map(fila).join('')}</ul>` : ''}
+      ${act.length ? (() => { const n = act.filter(h => h.hora).length; return `<div class="panel" style="margin-top:12px"><p style="margin:0 0 8px">${n ? `<strong>${n} hábito${n === 1 ? '' : 's'} con hora.</strong> Se mandan al Calendario del iPhone como evento que se repite en sus días, con alarma a esa hora.` : 'Ponle hora a un hábito para mandarlo al Calendario con alarma.'}</p>${n ? '<div class="btns"><button type="button" class="btn" data-act="hab-cal">Mandar al Calendario</button></div><p class="hint">Si después cambias la hora o los días, el Calendario no se entera solo: borra el evento viejo allá y vuelve a mandarlo.</p>' : ''}</div>`; })() : ''}
       <div class="sheet-actions"><button type="button" class="btn primary grande" data-act="hab-nuevo" style="flex:1" ${datos.habitos.length >= MAX_HABITOS ? 'disabled' : ''}>+ Nuevo hábito</button></div>`;
   }
   function guardarHabito() {
@@ -1949,11 +1980,13 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     if (!nombre) { err.textContent = 'Ponle nombre al hábito.'; err.hidden = false; document.getElementById('hab-nombre').focus(); return; }
     if (!g.dias.length) { err.textContent = 'Elige al menos un día.'; err.hidden = false; return; }
     const dias = [...g.dias].sort();
+    const hv = (document.getElementById('hab-hora').value || '').slice(0, 5);
+    const hora = reHora.test(hv) ? hv : null;
     const h = g.id ? buscarHab(g.id) : null;
-    if (h) { h.nombre = nombre; h.dias = dias; }
+    if (h) { h.nombre = nombre; h.dias = dias; h.hora = hora; }
     else {
       if (datos.habitos.length >= MAX_HABITOS) return;
-      datos.habitos.push({ id: uid(), nombre, dias, activo: true, creadoEn: isoAhora() });
+      datos.habitos.push({ id: uid(), nombre, dias, hora, activo: true, creadoEn: isoAhora() });
     }
     guardar(); render();
     abrirHabitos('lista');
@@ -2023,10 +2056,35 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
         ${it.fecha !== manana ? '<button class="btn" data-act="det-manana">Pasar a mañana</button>' : ''}
         <button class="btn" data-act="det-editar">Editar u otro día</button>
       </div>
+      ${(() => {
+        if (!it.serie) return '';
+        const ps = pendientesSerie(it);
+        const total = datos.items.filter(x => x.serie === it.serie).length;
+        return `<div class="serie-box"><p class="hint" style="margin:0">Se repite · ${total} en la serie · ${ps.length} pendiente${ps.length === 1 ? '' : 's'} desde este día</p>
+          ${ps.length ? `<div class="sheet-actions"><button class="btn" data-act="det-serie-cal" style="flex:1">Mandar las ${ps.length} al Calendario</button></div>` : ''}
+          ${ps.length > 1 ? `<div class="sheet-actions"><button class="btn danger" data-act="det-serie-borrar" style="flex:1">Eliminar esta y las siguientes pendientes (${ps.length})</button></div>` : ''}</div>`;
+      })()}
       <div class="sheet-actions">
         ${pendM ? '<button class="btn" data-act="det-cancelar">Cancelar misión</button>' : ''}
-        <button class="btn danger" data-act="det-eliminar">Eliminar</button>
+        <button class="btn danger" data-act="det-eliminar">${it.serie ? 'Eliminar solo esta' : 'Eliminar'}</button>
       </div>`;
+  }
+  // Pendientes de la misma serie desde el día de esta misión (incluida).
+  function pendientesSerie(it) {
+    return datos.items.filter(x => x.serie === it.serie && x.estado === 'pendiente' && x.fecha >= it.fecha).sort((a, b) => a.fecha < b.fecha ? -1 : 1);
+  }
+  async function eliminarSerie(id) {
+    const it = buscar(id);
+    if (!it || !it.serie) return;
+    const ps = pendientesSerie(it);
+    if (!ps.length) return;
+    const ok = await confirmar(`¿Eliminar ${ps.length} misiones de «${it.titulo}»?`, `Se borran las pendientes del ${fechaCorta(ps[0].fecha)} en adelante. Las que ya hiciste se quedan con su XP. Podrás deshacerlo unos segundos.`, 'Eliminar');
+    if (!ok) return;
+    const ids = new Set(ps.map(x => x.id));
+    const copia = datos.items.map(x => JSON.parse(JSON.stringify(x)));
+    datos.items = datos.items.filter(x => !ids.has(x.id));
+    guardar(); cerrarHoja('sheet-det'); render();
+    toast(`${ps.length} eliminadas`, () => { const actuales = new Set(datos.items.map(x => x.id)); for (const c of copia) if (ids.has(c.id) && !actuales.has(c.id)) datos.items.push(c); guardar(); render(); toast('Recuperadas', null); });
   }
 
   /* Formulario */
@@ -2068,10 +2126,35 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     document.getElementById('f-sinhora').setAttribute('aria-pressed', String(!F.hora.value));
     document.querySelector('[data-act="f-sinfin"]').setAttribute('aria-pressed', String(!F.horaFin.value));
   }
+  // Repetición: crea una misión normal por cada día elegido (cada una da su XP por separado) unidas por «serie».
+  const MAX_SERIE = 60;
+  function diasRep() { const r = S.rep; return r.modo === 'diario' ? [0, 1, 2, 3, 4, 5, 6] : r.modo === 'lv' ? [0, 1, 2, 3, 4] : r.dias; }
+  function fechasSerie(inicio, dias, semanas) {
+    const res = [];
+    for (let i = 0; i < semanas * 7 && res.length < MAX_SERIE; i++) { const k = sumarDias(inicio, i); if (dias.includes(diaSem(k))) res.push(k); }
+    return res;
+  }
+  function pintarRep() {
+    const r = S.rep;
+    document.querySelectorAll('[data-act="f-rep"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === r.modo)));
+    document.getElementById('f-rep-mas').hidden = r.modo === 'no';
+    const dz = document.getElementById('f-rep-dias');
+    dz.hidden = r.modo !== 'dias';
+    dz.innerHTML = DIAS_SEM.map((d, i) => `<button type="button" class="chip" data-act="f-rep-dia" data-d="${i}" aria-pressed="${r.dias.includes(i)}" aria-label="${['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'][i]}">${d}</button>`).join('');
+    document.querySelectorAll('[data-act="f-rep-sem"]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.n) === r.semanas)));
+    if (r.modo !== 'no') {
+      const fs = reFecha.test(F.fecha.value) ? fechasSerie(F.fecha.value, diasRep(), r.semanas) : [];
+      document.getElementById('f-rep-txt').textContent = fs.length
+        ? `Se crean ${fs.length} misiones, del ${fechaCorta(fs[0])} al ${fechaCorta(fs[fs.length - 1])}. Cada una da su XP al completarla.`
+        : 'Elige al menos un día.';
+    }
+  }
   function abrirForm(opc) {
     opc = opc || {};
     const it = opc.id ? buscar(opc.id) : null;
     S.editId = it ? it.id : null;
+    S.rep = { modo: 'no', dias: [], semanas: 4 };
+    document.getElementById('f-rep-campo').hidden = !!it;
     S.formPlant = null;
     F.finAuto = false;
     document.getElementById('f-plant-campo').hidden = !!it;
@@ -2091,6 +2174,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     F.estado.hidden = !(it && it.estado === 'hecha');
     if (it && it.estado === 'hecha') F.estado.textContent = `Hecha · +${it.xpOtorgado} XP`;
     syncChipsDia();
+    pintarRep();
     abrirHoja('sheet-form');
     document.getElementById('sheet-form').scrollTop = 0;
     if (!it) F.titulo.focus();
@@ -2132,6 +2216,15 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       Object.assign(it, { titulo, fecha: F.fecha.value, hora, horaFin, categoria, prioridad, notas: F.notas.value.trim(), esMision, actualizadoEn: t });
       guardar(); cerrarForm(); render();
       toast('Cambios guardados', null);
+    } else if (S.rep.modo !== 'no') {
+      const fs = fechasSerie(F.fecha.value, diasRep(), S.rep.semanas);
+      if (!fs.length) { errorForm('Elige al menos un día para repetir.'); return; }
+      const serie = uid();
+      for (const f of fs) datos.items.push(normalizarItem({ id: uid(), serie, plantilla: S.formPlant, titulo, fecha: f, hora, horaFin, categoria, prioridad, notas: F.notas.value.trim(), esMision, estado: 'pendiente', creadoEn: t, actualizadoEn: t }));
+      guardar(); cerrarForm();
+      if (S.vista === 'agenda') { S.dia = fs[0]; S.mes = fs[0].slice(0, 7); }
+      render();
+      toast(`${fs.length} ${esMision ? 'misiones' : 'actividades'} · ${S.rep.modo === 'diario' ? 'diario' : textoDias(diasRep())} hasta ${fechaCorta(fs[fs.length - 1])}`, null);
     } else {
       const it = normalizarItem({ id: uid(), plantilla: S.formPlant, titulo, fecha: F.fecha.value, hora, horaFin, categoria, prioridad, notas: F.notas.value.trim(), esMision, estado: 'pendiente', creadoEn: t, actualizadoEn: t });
       datos.items.push(it);
@@ -2141,7 +2234,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       toast(`${esMision ? 'Misión' : 'Actividad'} agregada · ${etiquetaDia(it.fecha)}${it.hora ? ' ' + rangoHora(it) : ''}`, null);
     }
   });
-  F.fecha.addEventListener('change', syncChipsDia);
+  F.fecha.addEventListener('change', () => { syncChipsDia(); pintarRep(); });
   F.hora.addEventListener('input', syncChipsDia);
   F.hora.addEventListener('change', syncChipsDia);
   F.hora.addEventListener('input', () => { finPorPlantilla(); syncChipsDia(); });
@@ -2168,7 +2261,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     const vv = window.visualViewport;
     if (!vv) return;
     const abajo = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-    for (const id of ['sheet-form', 'sheet-confirm', 'sheet-det', 'sheet-estado', 'sheet-cierre', 'sheet-sesion']) {
+    for (const id of ['sheet-form', 'sheet-confirm', 'sheet-det', 'sheet-estado', 'sheet-cierre', 'sheet-sesion', 'sheet-registro', 'sheet-habitos']) {
       const el = document.getElementById(id);
       el.style.bottom = abajo + 'px';
       el.style.maxHeight = Math.max(240, vv.height - 12) + 'px';
@@ -2217,15 +2310,51 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   }
   function enviarICS(items, nombre) {
     if (!items.length) { toast('No hay misiones pendientes para mandar', null); return; }
-    const txt = crearICS(items);
+    descargarICS(crearICS(items), nombre, items.length);
+  }
+  function descargarICS(txt, nombre, n) {
     try {
       const url = URL.createObjectURL(new Blob([txt], { type: 'text/calendar;charset=utf-8' }));
       const a = document.createElement('a');
       a.href = url; a.download = nombre;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 15000);
-      toast(`Abre el archivo y toca «Agregar» en Calendario (${items.length})`, null);
+      toast(`Abre el archivo y toca «Agregar» en Calendario (${n})`, null);
     } catch (e) { toast('Este navegador no dejó crear el recordatorio', null); }
+  }
+  function leerHabForm() {
+    const n = document.getElementById('hab-nombre'), h = document.getElementById('hab-hora');
+    if (n) S.hab.nombre = n.value;
+    if (h) { const v = (h.value || '').slice(0, 5); S.hab.hora = reHora.test(v) ? v : null; }
+  }
+  // Hábitos con hora: un evento por hábito que se repite cada semana en sus días, con hora local de Tijuana
+  // (TZID + VTIMEZONE para que la alarma no se mueva una hora con el horario de verano).
+  const VTZ_TJ = ['BEGIN:VTIMEZONE', 'TZID:America/Tijuana',
+    'BEGIN:STANDARD', 'DTSTART:19701101T020000', 'RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU', 'TZOFFSETFROM:-0700', 'TZOFFSETTO:-0800', 'TZNAME:PST', 'END:STANDARD',
+    'BEGIN:DAYLIGHT', 'DTSTART:19700308T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU', 'TZOFFSETFROM:-0800', 'TZOFFSETTO:-0700', 'TZNAME:PDT', 'END:DAYLIGHT',
+    'END:VTIMEZONE'];
+  const BYDAY = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+  function crearICSHabitos(habs) {
+    const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//LIFE THE GAME//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', ...VTZ_TJ];
+    const hoy = ahora().fecha;
+    for (const h of habs) {
+      let ini = hoy;
+      for (let i = 0; i < 7; i++) { const k = sumarDias(hoy, i); if (h.dias.includes(diaSem(k))) { ini = k; break; } }
+      const loc = (k, hhmm) => `${k.replace(/-/g, '')}T${hhmm.replace(':', '')}00`;
+      const fin = sumarMin(h.hora, 15) || '23:59';
+      L.push('BEGIN:VEVENT', `UID:habito-${h.id}@life-the-game`, `DTSTAMP:${icsUTC(new Date())}`,
+        `DTSTART;TZID=America/Tijuana:${loc(ini, h.hora)}`, `DTEND;TZID=America/Tijuana:${loc(ini, fin)}`,
+        `RRULE:FREQ=WEEKLY;BYDAY=${h.dias.map(d => BYDAY[d]).join(',')}`,
+        `SUMMARY:${icsTxt(h.nombre)}`, `DESCRIPTION:${icsTxt('Hábito de LIFE THE GAME · ' + textoDias(h.dias))}`,
+        'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsTxt(h.nombre)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT');
+    }
+    L.push('END:VCALENDAR');
+    return L.map(icsDoblar).join('\r\n') + '\r\n';
+  }
+  function enviarICSHabitos() {
+    const habs = datos.habitos.filter(h => h.activo && h.hora);
+    if (!habs.length) { toast('Ningún hábito activo tiene hora', null); return; }
+    descargarICS(crearICSHabitos(habs), 'life-habitos.ics', habs.length);
   }
 
   /* ===== Ejemplos ficticios ===== */
@@ -2370,7 +2499,13 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
         enviarICS(datos.items.filter(i => i.esMision && i.estado === 'pendiente' && i.fecha >= h && i.fecha <= fin).sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : ordenar(a, b)), `life-semana-${h}.ics`);
         break;
       }
-      case 'f-dia': F.fecha.value = sumarDias(ahora().fecha, Number(b.dataset.dias)); syncChipsDia(); break;
+      case 'f-dia': F.fecha.value = sumarDias(ahora().fecha, Number(b.dataset.dias)); syncChipsDia(); pintarRep(); break;
+      case 'f-rep': S.rep.modo = b.dataset.v; if (S.rep.modo === 'dias' && !S.rep.dias.length && reFecha.test(F.fecha.value)) S.rep.dias = [diaSem(F.fecha.value)]; pintarRep(); break;
+      case 'f-rep-dia': { const d = Number(b.dataset.d); S.rep.dias = S.rep.dias.includes(d) ? S.rep.dias.filter(x => x !== d) : [...S.rep.dias, d].sort(); pintarRep(); break; }
+      case 'f-rep-sem': S.rep.semanas = Number(b.dataset.n); pintarRep(); break;
+      case 'det-serie-cal': { const it = buscar(S.detId); if (it) enviarICS(pendientesSerie(it), `life-serie-${it.titulo.toLowerCase().replace(/[^a-z0-9áéíóúñ]+/gi, '-').slice(0, 24)}.ics`); break; }
+      case 'det-serie-borrar': if (S.detId) eliminarSerie(S.detId); break;
+      case 'hab-cal': enviarICSHabitos(); break;
       case 'f-sinhora': F.hora.value = ''; F.horaFin.value = ''; F.finAuto = false; syncChipsDia(); break;
       case 'f-sinfin': F.horaFin.value = ''; F.finAuto = false; syncChipsDia(); break;
       case 'f-plant': aplicarPlantilla(b.dataset.plant); break;
@@ -2399,8 +2534,9 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       case 'hab-lista': abrirHabitos('lista'); break;
       case 'hab-nuevo': abrirHabitos('form'); setTimeout(() => { const i = document.getElementById('hab-nombre'); if (i) i.focus(); }, 50); break;
       case 'hab-editar': abrirHabitos('form', b.dataset.hab); break;
-      case 'hab-dia': { S.hab.nombre = document.getElementById('hab-nombre').value; const d = Number(b.dataset.d); S.hab.dias = S.hab.dias.includes(d) ? S.hab.dias.filter(x => x !== d) : [...S.hab.dias, d]; pintarHabitos(); break; }
-      case 'hab-dias': S.hab.nombre = document.getElementById('hab-nombre').value; S.hab.dias = b.dataset.v === 'lv' ? [0, 1, 2, 3, 4] : [0, 1, 2, 3, 4, 5, 6]; pintarHabitos(); break;
+      case 'hab-sinhora': leerHabForm(); S.hab.hora = null; pintarHabitos(); break;
+      case 'hab-dia': { leerHabForm(); const d = Number(b.dataset.d); S.hab.dias = S.hab.dias.includes(d) ? S.hab.dias.filter(x => x !== d) : [...S.hab.dias, d]; pintarHabitos(); break; }
+      case 'hab-dias': leerHabForm(); S.hab.dias = b.dataset.v === 'lv' ? [0, 1, 2, 3, 4] : [0, 1, 2, 3, 4, 5, 6]; pintarHabitos(); break;
       case 'hab-guardar': guardarHabito(); break;
       case 'hab-archivar': pausarHabito(); break;
       case 'hab-eliminar': eliminarHabito(); break;
@@ -2521,6 +2657,6 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   ir((location.hash || '#inicio').slice(1), true);
 
   // Solo para pruebas automáticas (no modifica nada)
-  window.__LIFE = { GAME, SCHEMA_VERSION, get datos() { return datos; }, nivelDe, xpTotal, ahora, celebrarNivel, crearICS, utcDeTJ, migrar, modoApp };
+  window.__LIFE = { GAME, SCHEMA_VERSION, get datos() { return datos; }, nivelDe, xpTotal, ahora, celebrarNivel, crearICS, utcDeTJ, migrar, modoApp, crearICSHabitos };
 })();
 </script>
