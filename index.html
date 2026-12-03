@@ -238,6 +238,13 @@ h2 { font-size: 14px; font-weight: 600; letter-spacing: .1em; text-transform: up
 .row.cancelada .check .box { border-style: dashed; }
 .dia-btn { border: 0; background: transparent; padding: 6px 0; min-height: 40px; font-family: var(--f-display); font-size: 14px; font-weight: 600; letter-spacing: .06em; color: var(--muted); text-align: left; }
 .dia-btn.hoy { color: var(--accent-fg); }
+.cierre-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cierre-list label { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); }
+.cierre-list input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; margin: 0; }
+.cierre-list span { display: flex; flex-direction: column; min-width: 0; }
+.cierre-list b { font-weight: 600; overflow-wrap: anywhere; }
+.cierre-list small { color: var(--muted); font-size: 12px; }
+.cierre-nota { margin: 4px 0 0; font-style: italic; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .libre { margin: 0; font-size: 13px; color: var(--muted); padding: 2px 0 4px; }
 
 /* Banner de nivel */
@@ -601,6 +608,10 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   <form class="sheet-in" id="form-item" novalidate autocomplete="off">
     <div class="grab"></div>
     <div class="sheet-head"><h3 id="form-h">Nueva misión</h3><button type="button" class="ghost" data-act="cerrar">Cerrar</button></div>
+    <div class="field" id="f-plant-campo">
+      <span class="lbl">Plantilla <small style="text-transform:none;letter-spacing:0;font-weight:500">(opcional)</small></span>
+      <div class="chips plants" id="f-plants"></div>
+    </div>
     <input id="f-titulo" class="big-input" placeholder="¿Qué vas a hacer?" maxlength="120" enterkeyhint="done" aria-label="Título">
     <p class="estado-nota" id="f-estado" hidden></p>
     <div class="field">
@@ -649,6 +660,10 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   </div>
 </section>
 
+<section class="sheet" id="sheet-cierre" role="dialog" aria-modal="true" aria-labelledby="cierre-h" hidden>
+  <div class="sheet-in" id="cierre-body"></div>
+</section>
+
 <section class="sheet" id="sheet-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-msg" hidden>
   <div class="sheet-in">
     <div class="grab"></div>
@@ -671,7 +686,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
      CONFIGURACIÓN DEL JUEGO: ajusta aquí los valores después de probarlos
      ===================================================================== */
   const GAME = {
-    version: '0.1.3',
+    version: '0.2.0',
     xpPorPrioridad: { baja: 10, media: 20, alta: 35 },
     // XP para pasar del nivel N al N+1 = nivelBase + nivelIncremento × (N − 1)
     nivelBase: 100,
@@ -681,7 +696,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   };
   const TZ = 'America/Tijuana';
   const STORAGE_KEY = 'lifeTheGame.datos';
-  const SCHEMA_VERSION = 2; // v2: estado «cancelada», horaFin, estado del avatar y su registro
+  const SCHEMA_VERSION = 3; // v2: estado «cancelada», horaFin, estado del avatar y su registro · v3: cierres del día y plantilla
 
   // Estados del avatar: solo cambian la escena y se registran con hora. Nunca dan XP.
   const ESTADOS = [
@@ -694,6 +709,18 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   ];
   const EST_IDS = ESTADOS.map(e => e.id);
   const MAX_REGISTRO_ESTADOS = 1000;
+
+  // Plantillas: llenan título, categoría, prioridad y duración (para la hora de fin). Ajusta aquí.
+  const PLANTILLAS = [
+    { id: 'entrega', nombre: 'Entrega', titulo: 'Entregar perfume', categoria: 'trabajo', prioridad: 'alta', min: 30 },
+    { id: 'grabar', nombre: 'Grabar contenido', titulo: 'Grabar contenido', categoria: 'contenido', prioridad: 'media', min: 60 },
+    { id: 'reel', nombre: 'Publicar reel', titulo: 'Publicar reel', categoria: 'contenido', prioridad: 'media', min: 15 },
+    { id: 'prospectos', nombre: 'Seguimiento', titulo: 'Dar seguimiento a prospectos', categoria: 'trabajo', prioridad: 'media', min: 30 },
+    { id: 'ejercicio', nombre: 'Ejercicio', titulo: 'Hacer ejercicio', categoria: 'salud', prioridad: 'media', min: 60 },
+    { id: 'personal', nombre: 'Pendiente personal', titulo: '', categoria: 'personal', prioridad: 'baja', min: null }
+  ];
+  const PLANT_IDS = PLANTILLAS.map(p => p.id);
+  const MAX_CIERRES = 400;
 
   const CATEGORIAS = [
     { id: 'personal', nombre: 'Personal' },
@@ -749,7 +776,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
 
   /* ===== Datos y persistencia ===== */
   function estadoVacio() {
-    return { app: 'LIFE THE GAME', schemaVersion: SCHEMA_VERSION, creado: isoAhora(), actualizado: isoAhora(), items: [], registroEstados: [], ajustes: { tema: 'auto', nombre: 'Tete', ultimoRespaldo: null, avisoMin: 15, estadoAvatar: { id: 'chill', desde: null } } };
+    return { app: 'LIFE THE GAME', schemaVersion: SCHEMA_VERSION, creado: isoAhora(), actualizado: isoAhora(), items: [], registroEstados: [], cierres: [], ajustes: { tema: 'auto', nombre: 'Tete', ultimoRespaldo: null, avisoMin: 15, estadoAvatar: { id: 'chill', desde: null } } };
   }
   function normalizarItem(it) {
     const esMision = it.esMision !== false;
@@ -770,6 +797,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       xpOtorgado: hecha ? Math.max(0, Math.round(Number(it.xpOtorgado) || 0)) : 0,
       completadaEn: hecha ? (it.completadaEn || isoAhora()) : null,
       canceladaEn: estado === 'cancelada' ? (it.canceladaEn || isoAhora()) : null,
+      plantilla: PLANT_IDS.includes(it.plantilla) ? it.plantilla : null,
       creadoEn: it.creadoEn || isoAhora(),
       actualizadoEn: it.actualizadoEn || isoAhora(),
       demo: !!it.demo
@@ -796,11 +824,18 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       .map(r => ({ id: r.id, desde: r.desde }))
       .slice(-MAX_REGISTRO_ESTADOS);
     const ea = aj.estadoAvatar || {};
+    // v2 → v3: no había cierres del día; se crea la lista vacía.
+    const num = x => Math.max(0, Math.round(Number(x) || 0));
+    const cierres = (Array.isArray(d.cierres) ? d.cierres : [])
+      .filter(c => c && reFecha.test(c.fecha))
+      .map(c => ({ fecha: c.fecha, cerradoEn: typeof c.cerradoEn === 'string' ? c.cerradoEn : isoAhora(), hechas: num(c.hechas), xp: num(c.xp), movidas: num(c.movidas), quedaron: num(c.quedaron), nota: String(c.nota || '').slice(0, 1000) }))
+      .slice(-MAX_CIERRES);
     return {
       app: 'LIFE THE GAME', schemaVersion: SCHEMA_VERSION,
       creado: d.creado || isoAhora(), actualizado: d.actualizado || isoAhora(),
       items,
       registroEstados,
+      cierres,
       ajustes: {
         tema: ['auto', 'claro', 'oscuro'].includes(aj.tema) ? aj.tema : 'auto',
         nombre: (String(aj.nombre || 'Tete').trim().slice(0, 30)) || 'Tete',
@@ -998,6 +1033,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
         ${total ? `<ul class="pm-list">${filas}</ul>` : `<p class="pm-empty">Sin misiones para hoy.</p>${!datos.items.length ? '<button class="pm-link" data-act="demo-cargar">Cargar ejemplos ficticios</button>' : ''}`}
         ${lista.length > MAX ? `<button class="pm-link" data-act="ir" data-vista="misiones">Ver ${lista.length - MAX} más</button>` : ''}
         ${atr ? `<button class="pm-link" data-act="ver-atrasadas">${atr} atrasada${atr === 1 ? '' : 's'} · decidir qué hago</button>` : ''}
+        ${ahora().hora >= 18 ? `<button class="pm-link" data-act="cierre">${datos.cierres.some(c => c.fecha === hoy) ? 'Día cerrado · revisar' : 'Cierre del día ›'}</button>` : ''}
         <button class="pm-add" data-act="nuevo">+ Agregar misión</button>
       </div>
       ${sig ? `<button class="sig-chip" data-id="${esc(sig.id)}" data-act="detalle"><span class="hh">${sig.hora}</span><span class="tt"><b>${esc(sig.titulo)}</b><small>Siguiente · ${textoFalta(sig.hora)}</small></span></button>` : ''}`;
@@ -1098,6 +1134,8 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       cuerpo += `<div class="sec"><div class="sec-head"><h2>Pendientes de hoy</h2><span class="count">${pend.length}</span></div>${pend.length ? `<ul class="list">${pend.map(i => fila(i)).join('')}</ul>` : `<div class="empty-state"><span>${items.length ? 'Sin pendientes.' : 'No tienes misiones para hoy.'}</span></div>`}</div>`;
       if (hechas.length) cuerpo += `<div class="sec"><div class="sec-head"><h2>Hechas hoy</h2><span class="count">${hechas.length}</span></div><ul class="list">${hechas.map(i => fila(i)).join('')}</ul></div>`;
       if (canceladas.length) cuerpo += `<div class="sec"><div class="sec-head"><h2>Canceladas hoy</h2><span class="count">${canceladas.length}</span></div><ul class="list">${canceladas.map(i => fila(i)).join('')}</ul></div>`;
+      const cerrado = datos.cierres.some(c => c.fecha === hoy);
+      cuerpo += `<button class="btn grande" data-act="cierre">${cerrado ? 'Revisar el cierre de hoy' : 'Cierre del día'}</button>`;
     } else if (t === 'semana') {
       for (let d = 0; d < 7; d++) {
         const k = sumarDias(hoy, d);
@@ -1160,6 +1198,9 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       <div class="sec"><div class="sec-head"><h2>Últimos 7 días</h2><span class="count">${ult7.length} misiones</span></div><div class="bars">${bars}</div></div>
       <div class="sec"><div class="sec-head"><h2>Historial</h2></div>
         ${hist.length ? `<ul class="list hist">${hist.map(i => `<li><span>${esc(i.titulo)}</span><span>${etiquetaDia(i.fecha)} · +${i.xpOtorgado}</span></li>`).join('')}</ul>` : '<div class="empty-state"><span>Cuando completes misiones, aquí verás tu historial.</span></div>'}
+      </div>
+      <div class="sec"><div class="sec-head"><h2>Cierres del día</h2><span class="count">${datos.cierres.length}</span></div>
+        ${datos.cierres.length ? `<ul class="list hist">${[...datos.cierres].sort((a, b) => a.fecha < b.fecha ? 1 : -1).slice(0, 7).map(c => `<li style="flex-direction:column;gap:0"><span style="display:flex;justify-content:space-between;gap:10px"><span class="cap">${esc(etiquetaDia(c.fecha))}</span><span style="color:var(--muted);font-variant-numeric:tabular-nums">${c.hechas} hecha${c.hechas === 1 ? '' : 's'} · +${c.xp} XP${c.movidas ? ` · ${c.movidas} a mañana` : ''}</span></span>${c.nota ? `<p class="cierre-nota">${esc(c.nota)}</p>` : ''}</li>`).join('')}</ul>` : '<div class="empty-state"><span>En la noche, cierra tu día desde Misiones o Inicio.</span></div>'}
       </div>
       <div class="sec"><h2>Nombre en el perfil</h2>
         <div class="quick"><input id="p-nombre" class="txt-input" value="${esc(datos.ajustes.nombre)}" maxlength="30" aria-label="Nombre"><button type="button" data-act="guardar-nombre">Guardar</button></div>
@@ -1319,7 +1360,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
 
   /* ===== Hojas ===== */
   function abrirHoja(id) { document.getElementById(id).hidden = false; document.getElementById('scrim').hidden = false; ajustarTeclado(); }
-  function hojasAbiertas() { return ['sheet-det', 'sheet-form', 'sheet-confirm', 'sheet-estado'].filter(id => !document.getElementById(id).hidden); }
+  function hojasAbiertas() { return ['sheet-det', 'sheet-form', 'sheet-confirm', 'sheet-estado', 'sheet-cierre'].filter(id => !document.getElementById(id).hidden); }
   function abrirEstado() {
     const actual = datos.ajustes.estadoAvatar.id;
     document.getElementById('est-ops').innerHTML = ESTADOS.map(e => `<button class="est-op" data-act="set-estado" data-estado="${e.id}" style="--c:${e.c}" aria-pressed="${e.id === actual}"><i></i>${e.nombre}</button>`).join('');
@@ -1350,6 +1391,80 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       function cancel() { fin(false); }
       si.addEventListener('click', ok); no.addEventListener('click', cancel);
     });
+  }
+
+  /* ===== Cierre del día ===== */
+  // Tiempo por estado del avatar en un día de Tijuana, a partir del registro (ms por estado) o null si no hay datos.
+  function tiempoEstadosDia(fecha) {
+    const ini = utcDeTJ(fecha, '00:00').getTime();
+    const fin = Math.min(Date.now(), utcDeTJ(sumarDias(fecha, 1), '00:00').getTime());
+    if (fin <= ini) return null;
+    const reg = [...datos.registroEstados].sort((a, b) => a.desde < b.desde ? -1 : 1);
+    const res = {};
+    let hay = false;
+    for (let i = 0; i < reg.length; i++) {
+      const a = Date.parse(reg[i].desde);
+      const b = i + 1 < reg.length ? Date.parse(reg[i + 1].desde) : fin;
+      const s = Math.max(a, ini), e = Math.min(b, fin);
+      if (e > s) { res[reg[i].id] = (res[reg[i].id] || 0) + (e - s); hay = true; }
+    }
+    return hay ? res : null;
+  }
+  function duracion(ms) {
+    const m = Math.round(ms / 60000);
+    if (m < 60) return `${m} min`;
+    return `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}`;
+  }
+  function pendientesCierre() {
+    const hoy = ahora().fecha;
+    return [...atrasadas(), ...delDia(hoy).filter(i => i.esMision && i.estado === 'pendiente')];
+  }
+  function abrirCierre() {
+    const hoy = ahora().fecha;
+    const hechas = datos.items.filter(i => i.estado === 'hecha' && i.fecha === hoy);
+    const xp = hechas.reduce((s, i) => s + i.xpOtorgado, 0);
+    const cancel = datos.items.filter(i => i.estado === 'cancelada' && i.fecha === hoy).length;
+    const pend = pendientesCierre();
+    const t = tiempoEstadosDia(hoy);
+    const previo = datos.cierres.find(c => c.fecha === hoy);
+    const maxT = t ? Math.max(...Object.values(t)) : 1;
+    document.getElementById('cierre-body').innerHTML = `
+      <div class="grab"></div>
+      <div class="sheet-head"><h3 id="cierre-h">Cierre del día</h3><button type="button" class="ghost" data-act="cerrar-cierre">Cerrar</button></div>
+      <p class="eyebrow cap">${fechaLarga(hoy)}${previo ? ` · ya cerrado a las ${horaDeISO(previo.cerradoEn)}` : ''}</p>
+      <div class="stats">
+        <div class="stat"><b>${hechas.length}</b><span>Hechas</span></div>
+        <div class="stat"><b>${xp}</b><span>XP de hoy</span></div>
+        <div class="stat"><b>${cancel}</b><span>Canceladas</span></div>
+      </div>
+      <div class="sec"><div class="sec-head"><h2>Quedó pendiente</h2><span class="count">${pend.length}</span></div>
+        ${pend.length ? `<p class="hint">Las marcadas se pasan a mañana. Desmarca las que quieras dejar donde están.</p><ul class="cierre-list">${pend.map(i => `<li><label><input type="checkbox" name="cierre-mover" value="${esc(i.id)}" checked><span><b>${esc(i.titulo)}</b><small>${i.fecha < hoy ? 'Atrasada · ' + esc(etiquetaDia(i.fecha)) : 'Hoy'}${i.hora ? ' · ' + rangoHora(i) : ''}</small></span></label></li>`).join('')}</ul>` : '<p class="estado-nota">Nada pendiente. Día limpio.</p>'}
+      </div>
+      <div class="sec"><div class="sec-head"><h2>Tu tiempo hoy</h2></div>
+        ${t ? `<div class="bars">${ESTADOS.filter(e => t[e.id]).map(e => `<div class="bar-row" style="--c:${e.c};grid-template-columns:96px 1fr 74px"><span>${e.nombre}</span><span class="t"><i style="width:${(t[e.id] / maxT * 100).toFixed(0)}%"></i></span><b>${duracion(t[e.id])}</b></div>`).join('')}</div><p class="hint">Sale de los cambios de estado que marcaste en Inicio.</p>` : '<p class="hint">Sin datos: hoy no marcaste estados en Inicio.</p>'}
+      </div>
+      <div class="field"><label class="lbl" for="cierre-nota">¿Cómo te fue? (opcional)</label><textarea id="cierre-nota" class="notas" maxlength="1000" placeholder="Lo que salió bien, lo que se atoró…">${esc(previo ? previo.nota : '')}</textarea></div>
+      <div class="sheet-actions"><button class="btn primary grande" data-act="cierre-guardar" style="flex:1">Cerrar el día</button></div>`;
+    abrirHoja('sheet-cierre');
+    document.getElementById('sheet-cierre').scrollTop = 0;
+  }
+  function guardarCierre() {
+    const hoy = ahora().fecha, man = sumarDias(hoy, 1), t = isoAhora();
+    const ids = [...document.querySelectorAll('input[name="cierre-mover"]:checked')].map(i => i.value);
+    let movidas = 0;
+    for (const id of ids) { const it = buscar(id); if (it && it.estado === 'pendiente') { it.fecha = man; it.actualizadoEn = t; movidas++; } }
+    const hechas = datos.items.filter(i => i.estado === 'hecha' && i.fecha === hoy);
+    const reg = {
+      fecha: hoy, cerradoEn: t, hechas: hechas.length, xp: hechas.reduce((s, i) => s + i.xpOtorgado, 0),
+      movidas, quedaron: pendientesCierre().length, nota: (document.getElementById('cierre-nota').value || '').trim().slice(0, 1000)
+    };
+    datos.cierres = datos.cierres.filter(c => c.fecha !== hoy);
+    datos.cierres.push(reg);
+    if (datos.cierres.length > MAX_CIERRES) datos.cierres = datos.cierres.slice(-MAX_CIERRES);
+    guardar();
+    cerrarHoja('sheet-cierre');
+    render();
+    toast(`Día cerrado${movidas ? ` · ${movidas} a mañana` : ''}`, null);
   }
 
   /* Detalle */
@@ -1401,6 +1516,29 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   };
   document.getElementById('f-cats').innerHTML = CATEGORIAS.map(c => `<label class="radio-chip"><input type="radio" name="f-cat" id="f-cat-${c.id}" value="${c.id}"><span class="cat cat-${c.id}">${c.nombre}</span></label>`).join('');
   document.getElementById('f-prios').innerHTML = PRIORIDADES.map(p => `<label class="radio-chip"><input type="radio" name="f-prio" id="f-prio-${p.id}" value="${p.id}"><span>${p.nombre} · ${GAME.xpPorPrioridad[p.id]} XP</span></label>`).join('');
+  document.getElementById('f-plants').innerHTML = PLANTILLAS.map(p => `<button type="button" class="chip" data-act="f-plant" data-plant="${p.id}" aria-pressed="false">${p.nombre}</button>`).join('');
+  // Suma minutos a una hora HH:MM; null si se pasa de medianoche.
+  function sumarMin(hhmm, min) { const t = minutos(hhmm) + min; return t < 24 * 60 ? `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}` : null; }
+  function finPorPlantilla() {
+    const p = PLANTILLAS.find(x => x.id === S.formPlant);
+    if (!p || !p.min || !F.hora.value || !(F.finAuto || !F.horaFin.value)) return;
+    const fin = sumarMin(F.hora.value.slice(0, 5), p.min);
+    if (fin) { F.horaFin.value = fin; F.finAuto = true; }
+  }
+  function aplicarPlantilla(id) {
+    const p = PLANTILLAS.find(x => x.id === id);
+    if (!p) return;
+    const titulos = PLANTILLAS.map(x => x.titulo);
+    if (!F.titulo.value.trim() || titulos.includes(F.titulo.value.trim())) F.titulo.value = p.titulo;
+    document.getElementById('f-cat-' + p.categoria).checked = true;
+    document.getElementById('f-prio-' + p.prioridad).checked = true;
+    S.formPlant = p.id;
+    if (F.finAuto) { F.horaFin.value = ''; }
+    finPorPlantilla();
+    document.querySelectorAll('[data-act="f-plant"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.plant === p.id)));
+    syncChipsDia();
+    if (!p.titulo) F.titulo.focus();
+  }
   function syncChipsDia() {
     const hoy = ahora().fecha;
     document.querySelectorAll('[data-act="f-dia"]').forEach(b => b.setAttribute('aria-pressed', String(sumarDias(hoy, Number(b.dataset.dias)) === F.fecha.value)));
@@ -1411,6 +1549,10 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     opc = opc || {};
     const it = opc.id ? buscar(opc.id) : null;
     S.editId = it ? it.id : null;
+    S.formPlant = null;
+    F.finAuto = false;
+    document.getElementById('f-plant-campo').hidden = !!it;
+    document.querySelectorAll('[data-act="f-plant"]').forEach(b => b.setAttribute('aria-pressed', 'false'));
     F.err.hidden = true;
     F.titulo.value = it ? it.titulo : '';
     F.fecha.value = it ? it.fecha : (opc.fecha || ahora().fecha);
@@ -1468,7 +1610,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       guardar(); cerrarForm(); render();
       toast('Cambios guardados', null);
     } else {
-      const it = normalizarItem({ id: uid(), titulo, fecha: F.fecha.value, hora, horaFin, categoria, prioridad, notas: F.notas.value.trim(), esMision, estado: 'pendiente', creadoEn: t, actualizadoEn: t });
+      const it = normalizarItem({ id: uid(), plantilla: S.formPlant, titulo, fecha: F.fecha.value, hora, horaFin, categoria, prioridad, notas: F.notas.value.trim(), esMision, estado: 'pendiente', creadoEn: t, actualizadoEn: t });
       datos.items.push(it);
       guardar(); cerrarForm();
       if (S.vista === 'agenda') { S.dia = it.fecha; S.mes = it.fecha.slice(0, 7); }
@@ -1479,7 +1621,9 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   F.fecha.addEventListener('change', syncChipsDia);
   F.hora.addEventListener('input', syncChipsDia);
   F.hora.addEventListener('change', syncChipsDia);
-  F.horaFin.addEventListener('input', syncChipsDia);
+  F.hora.addEventListener('input', () => { finPorPlantilla(); syncChipsDia(); });
+  F.hora.addEventListener('change', () => { finPorPlantilla(); syncChipsDia(); });
+  F.horaFin.addEventListener('input', () => { F.finAuto = false; syncChipsDia(); });
   F.horaFin.addEventListener('change', syncChipsDia);
   F.titulo.addEventListener('focus', () => setTimeout(() => F.titulo.scrollIntoView({ block: 'nearest' }), 300));
 
@@ -1501,7 +1645,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     const vv = window.visualViewport;
     if (!vv) return;
     const abajo = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-    for (const id of ['sheet-form', 'sheet-confirm', 'sheet-det', 'sheet-estado']) {
+    for (const id of ['sheet-form', 'sheet-confirm', 'sheet-det', 'sheet-estado', 'sheet-cierre']) {
       const el = document.getElementById(id);
       el.style.bottom = abajo + 'px';
       el.style.maxHeight = Math.max(240, vv.height - 12) + 'px';
@@ -1703,8 +1847,12 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
         break;
       }
       case 'f-dia': F.fecha.value = sumarDias(ahora().fecha, Number(b.dataset.dias)); syncChipsDia(); break;
-      case 'f-sinhora': F.hora.value = ''; F.horaFin.value = ''; syncChipsDia(); break;
-      case 'f-sinfin': F.horaFin.value = ''; syncChipsDia(); break;
+      case 'f-sinhora': F.hora.value = ''; F.horaFin.value = ''; F.finAuto = false; syncChipsDia(); break;
+      case 'f-sinfin': F.horaFin.value = ''; F.finAuto = false; syncChipsDia(); break;
+      case 'f-plant': aplicarPlantilla(b.dataset.plant); break;
+      case 'cierre': abrirCierre(); break;
+      case 'cerrar-cierre': cerrarHoja('sheet-cierre'); break;
+      case 'cierre-guardar': guardarCierre(); break;
       case 'lester': toast('Lester llega cuando integremos la voz. Este botón no usa el micrófono todavía.', null); break;
       case 'guardar-nombre': { const v = (document.getElementById('p-nombre').value || '').trim().slice(0, 30); if (v) { datos.ajustes.nombre = v; guardar(); render(); toast('Nombre guardado', null); } break; }
       case 'tema': datos.ajustes.tema = b.dataset.tema; guardar(); render(); break;
@@ -1721,12 +1869,14 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     if (!document.getElementById('sheet-confirm').hidden) { document.getElementById('confirm-no').click(); return; }
     if (!document.getElementById('sheet-form').hidden) { cerrarForm(); return; }
     if (!document.getElementById('sheet-estado').hidden) { cerrarHoja('sheet-estado'); return; }
+    if (!document.getElementById('sheet-cierre').hidden) { cerrarHoja('sheet-cierre'); return; }
     cerrarHoja('sheet-det');
   });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     if (!document.getElementById('sheet-confirm').hidden) document.getElementById('confirm-no').click();
     else if (!document.getElementById('sheet-estado').hidden) cerrarHoja('sheet-estado');
+    else if (!document.getElementById('sheet-cierre').hidden) cerrarHoja('sheet-cierre');
     else if (!document.getElementById('sheet-form').hidden) cerrarForm();
     else if (!document.getElementById('sheet-det').hidden) cerrarHoja('sheet-det');
   });
