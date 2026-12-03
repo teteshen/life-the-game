@@ -162,7 +162,7 @@ h2 { font-size: 14px; font-weight: 600; letter-spacing: .1em; text-transform: up
 .vista-inicio { position: absolute; inset: 0; max-width: none; padding: 0; display: block; }
 .panel-mis {
   position: absolute; top: 10px; right: max(12px, env(safe-area-inset-right, 0px));
-  width: min(64%, 270px); max-height: calc(100% - 140px); overflow-y: auto;
+  width: min(60%, 260px); max-height: calc(100% - 140px); overflow-y: auto;
   padding: 12px; border-radius: 14px; color: var(--glass-ink);
   background: var(--glass); border: 1px solid var(--glass-line);
   -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
@@ -201,7 +201,44 @@ h2 { font-size: 14px; font-weight: 600; letter-spacing: .1em; text-transform: up
 .sig-chip .tt { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
 .sig-chip .tt b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sig-chip .tt small { font-size: 11px; color: var(--glass-muted); }
-.escena-nota { position: absolute; left: max(14px, env(safe-area-inset-left, 0px)); top: 14px; max-width: 30%; line-height: 1.5; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: rgba(255, 255, 255, .35); margin: 0; }
+.escena-nota { position: absolute; right: max(14px, env(safe-area-inset-right, 0px)); bottom: 70px; max-width: 34%; text-align: right; margin: 0; line-height: 1.4; font-size: 8px; letter-spacing: .1em; text-transform: uppercase; color: rgba(255, 255, 255, .35); }
+/* Tarjeta izquierda: estado del avatar y barras con datos reales */
+.panel-yo {
+  position: absolute; top: 10px; left: max(12px, env(safe-area-inset-left, 0px));
+  width: calc(100% - min(60%, 260px) - 36px); max-width: 170px;
+  padding: 10px; border-radius: 14px; color: var(--glass-ink);
+  background: var(--glass); border: 1px solid var(--glass-line);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  display: flex; flex-direction: column; gap: 9px;
+}
+.estado-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 48px; padding: 6px 8px; border: 1px solid var(--glass-line); border-radius: 10px; background: rgba(255, 255, 255, .06); color: var(--glass-ink); text-align: left; }
+.estado-btn small { font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--glass-muted); }
+.estado-btn b { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.estado-btn b i, .est-op i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.mstat { display: flex; flex-direction: column; gap: 3px; }
+.mstat .l { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--glass-muted); }
+.mstat .l b { color: var(--glass-ink); font-size: 11px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.mstat .t { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+.mstat .t i { display: block; height: 100%; background: var(--glass-accent); }
+.mstat .sd { font-size: 10px; color: var(--glass-muted); line-height: 1.3; }
+/* Estados del avatar en la escena */
+#capa-noche { opacity: 0; transition: opacity .6s; }
+#escena.est-dormir #capa-noche { opacity: .5; }
+#escena.est-dormir #av-cuerpo-anim { animation-duration: 6s; }
+#escena.est-ejercicio #av-cuerpo-anim { animation-duration: 1.1s; }
+#luz-monitores { opacity: .7; transition: opacity .6s; }
+#escena.est-chambeando #luz-monitores { opacity: 1; }
+#av-burbuja text { font-family: var(--f-display); font-weight: 700; font-size: 13px; fill: #f2f2f4; }
+.est-ops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.est-op { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); font-weight: 600; font-size: 16px; text-align: left; }
+.est-op[aria-pressed="true"] { border-color: var(--accent-fg); box-shadow: inset 0 0 0 1px var(--accent-fg); color: var(--accent-fg); }
+.banner button { margin-left: 8px; min-height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 12px; }
+.row.cancelada { opacity: .72; }
+.row.cancelada .row-title { text-decoration: line-through; color: var(--muted); }
+.row.cancelada .check .box { border-style: dashed; }
+.dia-btn { border: 0; background: transparent; padding: 6px 0; min-height: 40px; font-family: var(--f-display); font-size: 14px; font-weight: 600; letter-spacing: .06em; color: var(--muted); text-align: left; }
+.dia-btn.hoy { color: var(--accent-fg); }
+.libre { margin: 0; font-size: 13px; color: var(--muted); padding: 2px 0 4px; }
 
 /* Banner de nivel */
 .nivel-banner { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; pointer-events: none; }
@@ -451,7 +488,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
         <rect x="364" y="252" width="20" height="28" rx="2" fill="#3a2a2e"/>
       </g>
       <!-- escritorio y monitores -->
-      <ellipse cx="320" cy="535" rx="120" ry="80" fill="url(#gLuzAzul)"/>
+      <ellipse id="luz-monitores" cx="320" cy="535" rx="120" ry="80" fill="url(#gLuzAzul)"/>
       <g>
         <rect x="238" y="486" width="74" height="48" rx="3" fill="#0b0b0f" stroke="#26262e" stroke-width="2"/>
         <rect x="242" y="490" width="66" height="40" fill="url(#gPantalla)" opacity=".9"/>
@@ -514,8 +551,14 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
             <path d="M196 520 Q213 532 215 574 L217 612" stroke="#6aa4ff" stroke-width="2" fill="none" opacity=".45"/>
             <g id="av-cabeza-anim"><use href="#av-cabeza"/></g>
           </g>
+          <g id="av-burbuja">
+            <path d="M204 418 L190 428 L210 426 Z" fill="rgba(10,10,13,.78)"/>
+            <rect id="av-burbuja-rect" x="198" y="398" width="100" height="26" rx="13" fill="rgba(10,10,13,.78)" stroke="rgba(255,255,255,.18)"/>
+            <text id="av-burbuja-txt" x="248" y="416" text-anchor="middle">Chill</text>
+          </g>
         </g>
       </g>
+      <rect id="capa-noche" width="390" height="844" fill="#02030a"/>
       <rect width="390" height="844" fill="url(#gVineta)"/>
     </svg>
   </div>
@@ -528,6 +571,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     <div class="hud-der"><span class="wordmark">LIFE<span>THE GAME</span></span><span class="reloj" id="hud-reloj"></span></div>
   </header>
   <div class="banner" id="banner-storage" hidden>Este navegador no está guardando datos. Lo que registres se perderá al cerrar.</div>
+  <div class="banner" id="banner-instalar" hidden>Estás en Safari, por eso no sale en pantalla completa. Toca Compartir → «Agregar a pantalla de inicio» (con «Abrir como app web» prendido) y abre LIFE desde el ícono.<button type="button" data-act="ocultar-instalar">Entendido</button></div>
 
   <main id="main">
     <section class="vista vista-inicio" id="v-inicio" aria-label="Inicio"></section>
@@ -570,8 +614,15 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     <div class="field">
       <span class="lbl">Hora <small style="text-transform:none;letter-spacing:0;font-weight:500">(opcional)</small></span>
       <div class="chips">
-        <input type="time" id="f-hora" class="chip-input" aria-label="Hora" step="300">
+        <input type="time" id="f-hora" class="chip-input" aria-label="Hora de inicio" step="300">
         <button type="button" class="chip" id="f-sinhora" data-act="f-sinhora">Sin hora</button>
+      </div>
+    </div>
+    <div class="field" id="f-fin-campo">
+      <span class="lbl">Termina <small style="text-transform:none;letter-spacing:0;font-weight:500">(opcional, para actividades con inicio y fin)</small></span>
+      <div class="chips">
+        <input type="time" id="f-horafin" class="chip-input" aria-label="Hora de fin" step="300">
+        <button type="button" class="chip" data-act="f-sinfin">Sin fin</button>
       </div>
     </div>
     <div class="field">
@@ -587,6 +638,15 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     <p class="form-err" id="f-err" hidden></p>
     <div class="sheet-actions"><button type="submit" class="btn primary grande" id="f-guardar" style="flex:1">Agregar</button></div>
   </form>
+</section>
+
+<section class="sheet" id="sheet-estado" role="dialog" aria-modal="true" aria-labelledby="est-h" hidden>
+  <div class="sheet-in">
+    <div class="grab"></div>
+    <div class="sheet-head"><h3 id="est-h">¿Qué andas haciendo?</h3><button type="button" class="ghost" data-act="cerrar-estado">Cerrar</button></div>
+    <div class="est-ops" id="est-ops"></div>
+    <p class="hint">El estado cambia la escena y queda registrado con su hora. No da XP.</p>
+  </div>
 </section>
 
 <section class="sheet" id="sheet-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-msg" hidden>
@@ -611,7 +671,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
      CONFIGURACIÓN DEL JUEGO: ajusta aquí los valores después de probarlos
      ===================================================================== */
   const GAME = {
-    version: '0.1.2',
+    version: '0.1.3',
     xpPorPrioridad: { baja: 10, media: 20, alta: 35 },
     // XP para pasar del nivel N al N+1 = nivelBase + nivelIncremento × (N − 1)
     nivelBase: 100,
@@ -621,7 +681,19 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   };
   const TZ = 'America/Tijuana';
   const STORAGE_KEY = 'lifeTheGame.datos';
-  const SCHEMA_VERSION = 1;
+  const SCHEMA_VERSION = 2; // v2: estado «cancelada», horaFin, estado del avatar y su registro
+
+  // Estados del avatar: solo cambian la escena y se registran con hora. Nunca dan XP.
+  const ESTADOS = [
+    { id: 'chill', nombre: 'Chill', c: '#63c08a', burbuja: 'Chill' },
+    { id: 'chambeando', nombre: 'Chambeando', c: '#d8575d', burbuja: 'Chambeando' },
+    { id: 'descanso', nombre: 'Descanso', c: '#8d9ce0', burbuja: 'Descanso' },
+    { id: 'comiendo', nombre: 'Comiendo', c: '#d1a160', burbuja: 'Comiendo' },
+    { id: 'ejercicio', nombre: 'Ejercicio', c: '#6fbf8f', burbuja: 'Ejercicio' },
+    { id: 'dormir', nombre: 'Dormir', c: '#9c9ca5', burbuja: 'Zzz' }
+  ];
+  const EST_IDS = ESTADOS.map(e => e.id);
+  const MAX_REGISTRO_ESTADOS = 1000;
 
   const CATEGORIAS = [
     { id: 'personal', nombre: 'Personal' },
@@ -677,23 +749,27 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
 
   /* ===== Datos y persistencia ===== */
   function estadoVacio() {
-    return { app: 'LIFE THE GAME', schemaVersion: SCHEMA_VERSION, creado: isoAhora(), actualizado: isoAhora(), items: [], ajustes: { tema: 'auto', nombre: 'Tete', ultimoRespaldo: null, avisoMin: 15 } };
+    return { app: 'LIFE THE GAME', schemaVersion: SCHEMA_VERSION, creado: isoAhora(), actualizado: isoAhora(), items: [], registroEstados: [], ajustes: { tema: 'auto', nombre: 'Tete', ultimoRespaldo: null, avisoMin: 15, estadoAvatar: { id: 'chill', desde: null } } };
   }
   function normalizarItem(it) {
     const esMision = it.esMision !== false;
-    const hecha = esMision && it.estado === 'hecha';
+    const estado = esMision && (it.estado === 'hecha' || it.estado === 'cancelada') ? it.estado : 'pendiente';
+    const hecha = estado === 'hecha';
+    const hora = reHora.test(it.hora) ? it.hora : null;
     return {
       id: String(it.id || uid()),
       titulo: (String(it.titulo || '').trim().slice(0, 120)) || 'Sin título',
       fecha: reFecha.test(it.fecha) ? it.fecha : ahora().fecha,
-      hora: reHora.test(it.hora) ? it.hora : null,
+      hora,
+      horaFin: hora && reHora.test(it.horaFin) && it.horaFin > hora ? it.horaFin : null,
       categoria: CAT_IDS.includes(it.categoria) ? it.categoria : 'personal',
       prioridad: PRIO_IDS.includes(it.prioridad) ? it.prioridad : 'media',
       notas: String(it.notas || '').slice(0, 2000),
       esMision,
-      estado: hecha ? 'hecha' : 'pendiente',
+      estado,
       xpOtorgado: hecha ? Math.max(0, Math.round(Number(it.xpOtorgado) || 0)) : 0,
       completadaEn: hecha ? (it.completadaEn || isoAhora()) : null,
+      canceladaEn: estado === 'cancelada' ? (it.canceladaEn || isoAhora()) : null,
       creadoEn: it.creadoEn || isoAhora(),
       actualizadoEn: it.actualizadoEn || isoAhora(),
       demo: !!it.demo
@@ -714,15 +790,23 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       items.push(it);
     }
     const aj = d.ajustes || {};
+    // v1 → v2: no había registro de estados ni estado del avatar; se crean vacíos.
+    const registroEstados = (Array.isArray(d.registroEstados) ? d.registroEstados : [])
+      .filter(r => r && EST_IDS.includes(r.id) && typeof r.desde === 'string' && !isNaN(Date.parse(r.desde)))
+      .map(r => ({ id: r.id, desde: r.desde }))
+      .slice(-MAX_REGISTRO_ESTADOS);
+    const ea = aj.estadoAvatar || {};
     return {
       app: 'LIFE THE GAME', schemaVersion: SCHEMA_VERSION,
       creado: d.creado || isoAhora(), actualizado: d.actualizado || isoAhora(),
       items,
+      registroEstados,
       ajustes: {
         tema: ['auto', 'claro', 'oscuro'].includes(aj.tema) ? aj.tema : 'auto',
         nombre: (String(aj.nombre || 'Tete').trim().slice(0, 30)) || 'Tete',
         ultimoRespaldo: aj.ultimoRespaldo || null,
-        avisoMin: AVISOS.includes(Number(aj.avisoMin)) ? Number(aj.avisoMin) : 15
+        avisoMin: AVISOS.includes(Number(aj.avisoMin)) ? Number(aj.avisoMin) : 15,
+        estadoAvatar: { id: EST_IDS.includes(ea.id) ? ea.id : 'chill', desde: typeof ea.desde === 'string' && !isNaN(Date.parse(ea.desde)) ? ea.desde : null }
       }
     };
   }
@@ -755,7 +839,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
 
   function completar(id, origen) {
     const it = buscar(id);
-    if (!it || !it.esMision || it.estado === 'hecha') return;
+    if (!it || !it.esMision || it.estado !== 'pendiente') return;
     const antes = nivelDe(xpTotal()).nivel;
     it.estado = 'hecha';
     it.xpOtorgado = GAME.xpPorPrioridad[it.prioridad] || 0;
@@ -780,6 +864,43 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     render();
     toast(`Regresó a pendiente · −${xp} XP`, null);
   }
+  // Cancelar: la misión queda en el historial sin XP; se puede reactivar.
+  function cancelar(id) {
+    const it = buscar(id);
+    if (!it || !it.esMision || it.estado !== 'pendiente') return;
+    it.estado = 'cancelada';
+    it.canceladaEn = isoAhora();
+    it.actualizadoEn = isoAhora();
+    guardar();
+    render();
+    toast('Misión cancelada · sin XP', () => reactivar(id));
+  }
+  function reactivar(id) {
+    const it = buscar(id);
+    if (!it || it.estado !== 'cancelada') return;
+    it.estado = 'pendiente';
+    it.canceladaEn = null;
+    it.actualizadoEn = isoAhora();
+    guardar();
+    render();
+    toast('Misión reactivada', null);
+  }
+  function cambiarEstado(id) {
+    if (!EST_IDS.includes(id)) return;
+    cerrarHoja('sheet-estado');
+    if (datos.ajustes.estadoAvatar.id === id && datos.ajustes.estadoAvatar.desde) return;
+    const desde = isoAhora();
+    datos.ajustes.estadoAvatar = { id, desde };
+    datos.registroEstados.push({ id, desde });
+    if (datos.registroEstados.length > MAX_REGISTRO_ESTADOS) datos.registroEstados = datos.registroEstados.slice(-MAX_REGISTRO_ESTADOS);
+    guardar();
+    render();
+    toast(`Estado: ${estadoDe(id).nombre}`, null);
+  }
+  function estadoDe(id) { return ESTADOS.find(e => e.id === id) || ESTADOS[0]; }
+  function horaDeISO(iso) { const p = partesTJ(new Date(iso)); return `${String(Number(p.hour) % 24).padStart(2, '0')}:${p.minute}`; }
+  function rangoHora(it) { return it.hora ? (it.horaFin ? `${it.hora}–${it.horaFin}` : it.hora) : null; }
+
   function moverA(id, fecha) {
     const it = buscar(id);
     if (!it || !reFecha.test(fecha)) return;
@@ -791,7 +912,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   }
 
   /* ===== Estado de la interfaz ===== */
-  const S = { vista: 'inicio', mes: ahora().fecha.slice(0, 7), dia: ahora().fecha, editId: null, detId: null, mtab: 'hoy', fechaHoy: ahora().fecha };
+  const S = { vista: 'inicio', mes: ahora().fecha.slice(0, 7), dia: ahora().fecha, editId: null, detId: null, mtab: 'hoy', aview: 'mes', fechaHoy: ahora().fecha };
 
   function ordenar(a, b) {
     if (!a.hora && b.hora) return -1;
@@ -802,7 +923,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   function delDia(k) { return datos.items.filter(i => i.fecha === k).sort(ordenar); }
   function atrasadas() {
     const hoy = ahora().fecha;
-    return datos.items.filter(i => i.esMision && i.estado !== 'hecha' && i.fecha < hoy).sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : ordenar(a, b));
+    return datos.items.filter(i => i.esMision && i.estado === 'pendiente' && i.fecha < hoy).sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : ordenar(a, b));
   }
 
   /* ===== Componentes ===== */
@@ -811,26 +932,28 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   function fila(it, opc) {
     opc = opc || {};
     const hecha = it.estado === 'hecha';
+    const cancel = it.estado === 'cancelada';
     const izq = it.esMision
-      ? `<button class="check" data-act="toggle" aria-label="${hecha ? 'Deshacer' : 'Completar'} ${esc(it.titulo)}" aria-pressed="${hecha}"><span class="box">${SVG_CHECK}</span></button>`
+      ? `<button class="check" data-act="toggle" aria-label="${hecha ? 'Deshacer' : cancel ? 'Reactivar' : 'Completar'} ${esc(it.titulo)}" aria-pressed="${hecha}"><span class="box">${SVG_CHECK}</span></button>`
       : `<span class="marker" title="Actividad de agenda"><i></i></span>`;
-    const hora = it.hora ? `<span class="row-time">${it.hora}</span>` : `<span class="row-time sin">Sin hora</span>`;
+    const hora = it.hora ? `<span class="row-time">${rangoHora(it)}</span>` : `<span class="row-time sin">Sin hora</span>`;
     const meta = [
       `<span class="cat cat-${it.categoria}">${nombreCat(it.categoria)}</span>`,
-      it.esMision && it.prioridad === 'alta' ? '<span class="tag alta">Alta</span>' : '',
+      cancel ? '<span class="tag">Cancelada</span>' : '',
+      it.esMision && !cancel && it.prioridad === 'alta' ? '<span class="tag alta">Alta</span>' : '',
       !it.esMision ? '<span class="tag">Actividad</span>' : '',
       hecha ? `<span class="tag xp">+${it.xpOtorgado} XP</span>` : '',
       opc.conFecha ? `<span>${esc(etiquetaDia(it.fecha))}</span>` : '',
       it.demo ? '<span class="tag">Ejemplo</span>' : ''
     ].join('');
     const lado = opc.aHoy ? `<span class="row-side"><button class="mini" data-act="a-hoy">A hoy</button></span>` : '';
-    return `<li class="row${hecha ? ' hecha' : ''}" data-id="${esc(it.id)}">${izq}<button class="row-main" data-act="detalle"><span class="row-top">${hora}<span class="row-title">${esc(it.titulo)}</span></span><span class="row-meta">${meta}</span></button>${lado}</li>`;
+    return `<li class="row${hecha ? ' hecha' : ''}${cancel ? ' cancelada' : ''}" data-id="${esc(it.id)}">${izq}<button class="row-main" data-act="detalle"><span class="row-top">${hora}<span class="row-title">${esc(it.titulo)}</span></span><span class="row-meta">${meta}</span></button>${lado}</li>`;
   }
 
   /* ===== Inicio ===== */
   function siguienteActividad() {
     const n = ahora();
-    return delDia(n.fecha).find(i => i.hora && i.estado !== 'hecha' && minutos(i.hora) >= minutos(n.hhmm)) || null;
+    return delDia(n.fecha).find(i => i.hora && i.estado === 'pendiente' && minutos(i.hora) >= minutos(n.hhmm)) || null;
   }
   function textoFalta(hhmm) {
     const falta = minutos(hhmm) - minutos(ahora().hhmm);
@@ -840,36 +963,99 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   }
   function renderInicio() {
     const hoy = ahora().fecha;
-    const items = delDia(hoy).filter(i => i.esMision);
-    const pend = items.filter(i => i.estado !== 'hecha');
+    const items = delDia(hoy).filter(i => i.esMision && i.estado !== 'cancelada');
+    const pend = items.filter(i => i.estado === 'pendiente');
     const hechas = items.filter(i => i.estado === 'hecha');
     const total = items.length;
+    // Barras reales: misiones de hoy y de esta semana (lunes a domingo), sin contar canceladas.
+    const lunes = lunesDe(hoy), domingo = sumarDias(lunes, 6);
+    const semana = datos.items.filter(i => i.esMision && i.estado !== 'cancelada' && i.fecha >= lunes && i.fecha <= domingo);
+    const semHechas = semana.filter(i => i.estado === 'hecha').length;
+    const est = estadoDe(datos.ajustes.estadoAvatar.id);
+    const desde = datos.ajustes.estadoAvatar.desde;
+    const pct = (a, b) => b ? (a / b * 100).toFixed(0) : 0;
     const lista = [...pend, ...hechas];
     const MAX = 5;
     const visibles = lista.slice(0, MAX);
     const atr = atrasadas().length;
     const filas = visibles.map(it => {
       const h = it.estado === 'hecha';
-      return `<li class="pm-row${h ? ' hecha' : ''}" data-id="${esc(it.id)}"><button class="pm-check" data-act="toggle" aria-label="${h ? 'Deshacer' : 'Completar'} ${esc(it.titulo)}" aria-pressed="${h}"><i>${SVG_CHECK}</i></button><button class="pm-main" data-act="detalle"><span class="pm-t">${esc(it.titulo)}</span><span class="pm-h">${it.hora || 'Sin hora'} · ${nombreCat(it.categoria)}${h ? ` · +${it.xpOtorgado} XP` : ''}</span></button></li>`;
+      return `<li class="pm-row${h ? ' hecha' : ''}" data-id="${esc(it.id)}"><button class="pm-check" data-act="toggle" aria-label="${h ? 'Deshacer' : 'Completar'} ${esc(it.titulo)}" aria-pressed="${h}"><i>${SVG_CHECK}</i></button><button class="pm-main" data-act="detalle"><span class="pm-t">${esc(it.titulo)}</span><span class="pm-h">${rangoHora(it) || 'Sin hora'} · ${nombreCat(it.categoria)}${h ? ` · +${it.xpOtorgado} XP` : ''}</span></button></li>`;
     }).join('');
     const sig = siguienteActividad();
     document.getElementById('v-inicio').innerHTML = `
+      <div class="panel-yo" role="region" aria-label="Estado y avance">
+        <button class="estado-btn" data-act="estado" style="--c:${est.c}" aria-label="Estado: ${est.nombre}. Cambiar"><small>Estado</small><b><i></i>${est.nombre}</b>${desde ? `<small>desde ${horaDeISO(desde)}</small>` : ''}</button>
+        <div class="mstat"><span class="l">Hoy <b>${hechas.length}/${total}</b></span><span class="t"><i style="width:${pct(hechas.length, total)}%"></i></span>${total ? '' : '<span class="sd">Sin misiones</span>'}</div>
+        <div class="mstat"><span class="l">Semana <b>${semHechas}/${semana.length}</b></span><span class="t"><i style="width:${pct(semHechas, semana.length)}%"></i></span>${semana.length ? '' : '<span class="sd">Sin misiones</span>'}</div>
+        <div class="mstat"><span class="l">Energía</span><span class="sd">Sin datos · llega con Hábitos</span></div>
+      </div>
+      <p class="escena-nota">Escena provisional · avatar 3D en camino</p>
       <div class="panel-mis" role="region" aria-label="Misiones de hoy">
         <div class="pm-head"><h2>Misiones de hoy</h2><span class="count">${hechas.length}/${total}</span></div>
         <div class="pm-bar${total && !pend.length ? ' full' : ''}"><i style="width:${total ? (hechas.length / total * 100).toFixed(0) : 0}%"></i></div>
         ${total && !pend.length ? `<p class="pm-done">Día completado</p>` : ''}
         ${total ? `<ul class="pm-list">${filas}</ul>` : `<p class="pm-empty">Sin misiones para hoy.</p>${!datos.items.length ? '<button class="pm-link" data-act="demo-cargar">Cargar ejemplos ficticios</button>' : ''}`}
         ${lista.length > MAX ? `<button class="pm-link" data-act="ir" data-vista="misiones">Ver ${lista.length - MAX} más</button>` : ''}
-        ${atr ? `<button class="pm-link" data-act="ir" data-vista="misiones">${atr} atrasada${atr === 1 ? '' : 's'} · mover a hoy</button>` : ''}
+        ${atr ? `<button class="pm-link" data-act="ver-atrasadas">${atr} atrasada${atr === 1 ? '' : 's'} · decidir qué hago</button>` : ''}
         <button class="pm-add" data-act="nuevo">+ Agregar misión</button>
       </div>
-      ${sig ? `<button class="sig-chip" data-id="${esc(sig.id)}" data-act="detalle"><span class="hh">${sig.hora}</span><span class="tt"><b>${esc(sig.titulo)}</b><small>Siguiente · ${textoFalta(sig.hora)}</small></span></button>` : ''}
-      <p class="escena-nota">Escena provisional · avatar 3D en camino</p>`;
+      ${sig ? `<button class="sig-chip" data-id="${esc(sig.id)}" data-act="detalle"><span class="hh">${sig.hora}</span><span class="tt"><b>${esc(sig.titulo)}</b><small>Siguiente · ${textoFalta(sig.hora)}</small></span></button>` : ''}`;
+    pintarEscena(est);
+  }
+  function pintarEscena(est) {
+    const esc_ = document.getElementById('escena');
+    for (const e of ESTADOS) esc_.classList.toggle('est-' + e.id, e.id === est.id);
+    const txt = document.getElementById('av-burbuja-txt');
+    txt.textContent = est.burbuja;
+    const w = Math.max(56, est.burbuja.length * 8.4 + 26);
+    document.getElementById('av-burbuja-rect').setAttribute('width', w.toFixed(0));
+    txt.setAttribute('x', (198 + w / 2).toFixed(0));
   }
 
   /* ===== Agenda ===== */
+  function flecha(delta, etiqueta) {
+    return `<button class="icon-btn" data-act="a-nav" data-delta="${delta}" aria-label="${etiqueta}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="${delta < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg></button>`;
+  }
+  function listaDelDia() {
+    const items = delDia(S.dia);
+    return `<div class="sec">
+        <div class="sec-head"><h2>${fechaLarga(S.dia)}</h2><span class="count">${items.length}</span></div>
+        ${items.length ? `<ul class="list">${items.map(i => fila(i)).join('')}</ul>` : `<div class="empty-state"><span>Nada registrado este día.</span></div>`}
+        <button class="btn primary grande" data-act="nuevo-dia">Agregar a este día</button>
+      </div>`;
+  }
   function renderAgenda() {
     const hoy = ahora().fecha;
+    const v = S.aview;
+    const seg = `<div class="seg" role="group" aria-label="Vista">
+        <button data-act="aview" data-v="dia" aria-pressed="${v === 'dia'}">Día</button>
+        <button data-act="aview" data-v="semana" aria-pressed="${v === 'semana'}">Semana</button>
+        <button data-act="aview" data-v="mes" aria-pressed="${v === 'mes'}">Mes</button>
+      </div>`;
+    if (v === 'dia') {
+      const et = etiquetaDia(S.dia);
+      document.getElementById('v-agenda').innerHTML = `${seg}
+        <div class="cal-head">${flecha(-1, 'Día anterior')}<h1 class="cap" style="font-size:20px">${et === 'Hoy' || et === 'Mañana' || et === 'Ayer' ? et : fechaCorta(S.dia)}</h1><button class="btn" data-act="mes-hoy">Hoy</button>${flecha(1, 'Día siguiente')}</div>
+        ${listaDelDia()}`;
+      return;
+    }
+    if (v === 'semana') {
+      const l = lunesDe(S.dia), fin = sumarDias(l, 6);
+      const dl = aUTC(l), df = aUTC(fin);
+      const titulo = `${dl.getUTCDate()} ${MESES[dl.getUTCMonth()].slice(0, 3)} – ${df.getUTCDate()} ${MESES[df.getUTCMonth()].slice(0, 3)}`;
+      let grupos = '';
+      for (let d = 0; d < 7; d++) {
+        const k = sumarDias(l, d);
+        const its = delDia(k);
+        const et = etiquetaDia(k);
+        grupos += `<div class="dia-grupo"><h3><button class="dia-btn cap${k === hoy ? ' hoy' : ''}" data-act="dia-ver" data-fecha="${k}">${et === 'Hoy' || et === 'Mañana' ? et + ' · ' : ''}${fechaLarga(k)} ›</button></h3>${its.length ? `<ul class="list">${its.map(i => fila(i)).join('')}</ul>` : '<p class="libre">Libre</p>'}</div>`;
+      }
+      document.getElementById('v-agenda').innerHTML = `${seg}
+        <div class="cal-head">${flecha(-1, 'Semana anterior')}<h1 style="font-size:20px">${titulo}</h1><button class="btn" data-act="mes-hoy">Hoy</button>${flecha(1, 'Semana siguiente')}</div>
+        ${grupos}`;
+      return;
+    }
     const [y, m] = S.mes.split('-').map(Number);
     const primero = aUTC(`${S.mes}-01`);
     const offset = (primero.getUTCDay() + 6) % 7;
@@ -882,27 +1068,17 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     for (let i = 0; i < celdas; i++) {
       const k = sumarDias(inicio, i);
       const its = porFecha[k] || [];
-      const p = its.filter(x => x.esMision && x.estado !== 'hecha').length;
+      const p = its.filter(x => x.esMision && x.estado === 'pendiente').length;
       const h = its.filter(x => x.estado === 'hecha').length;
       const a = its.filter(x => !x.esMision).length;
       const dots = [...Array(Math.min(p, 2)).fill('p'), ...Array(Math.min(h, 1)).fill('h'), ...Array(Math.min(a, 1)).fill('a')].slice(0, 3).map(c => `<i class="${c}"></i>`).join('');
       const cls = ['cal-day', k.slice(0, 7) !== S.mes ? 'otro' : '', k === hoy ? 'hoy' : '', k === S.dia ? 'sel' : ''].join(' ');
       grid += `<button class="${cls}" data-act="dia" data-fecha="${k}" aria-label="${fechaLarga(k)}${its.length ? ', ' + its.length + ' registros' : ''}" aria-pressed="${k === S.dia}"><span>${aUTC(k).getUTCDate()}</span><span class="dots">${dots}</span></button>`;
     }
-    const items = delDia(S.dia);
-    document.getElementById('v-agenda').innerHTML = `
-      <div class="cal-head">
-        <button class="icon-btn" data-act="mes" data-delta="-1" aria-label="Mes anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 5l-7 7 7 7"/></svg></button>
-        <h1 class="cap">${MESES[m - 1]} ${y}</h1>
-        <button class="btn" data-act="mes-hoy">Hoy</button>
-        <button class="icon-btn" data-act="mes" data-delta="1" aria-label="Mes siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 5l7 7-7 7"/></svg></button>
-      </div>
+    document.getElementById('v-agenda').innerHTML = `${seg}
+      <div class="cal-head">${flecha(-1, 'Mes anterior')}<h1 class="cap">${MESES[m - 1]} ${y}</h1><button class="btn" data-act="mes-hoy">Hoy</button>${flecha(1, 'Mes siguiente')}</div>
       <div class="cal"><div class="cal-grid">${grid}</div></div>
-      <div class="sec">
-        <div class="sec-head"><h2>${fechaLarga(S.dia)}</h2><span class="count">${items.length}</span></div>
-        ${items.length ? `<ul class="list">${items.map(i => fila(i)).join('')}</ul>` : `<div class="empty-state"><span>Nada registrado este día.</span></div>`}
-        <button class="btn primary grande" data-act="nuevo-dia">Agregar a este día</button>
-      </div>`;
+      ${listaDelDia()}`;
   }
 
   /* ===== Misiones ===== */
@@ -912,13 +1088,16 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     let cuerpo = '';
     if (t === 'hoy') {
       const atr = atrasadas();
-      const items = delDia(hoy).filter(i => i.esMision);
-      const pend = items.filter(i => i.estado !== 'hecha');
+      const todas = delDia(hoy).filter(i => i.esMision);
+      const items = todas.filter(i => i.estado !== 'cancelada');
+      const canceladas = todas.filter(i => i.estado === 'cancelada');
+      const pend = items.filter(i => i.estado === 'pendiente');
       const hechas = items.filter(i => i.estado === 'hecha');
-      if (atr.length) cuerpo += `<div class="sec"><div class="sec-head"><h2>Atrasadas</h2><span class="count">${atr.length}</span></div><ul class="list">${atr.map(i => fila(i, { conFecha: true, aHoy: true })).join('')}</ul></div>`;
+      if (atr.length) cuerpo += `<div class="sec" id="sec-atrasadas"><div class="sec-head"><h2>Atrasadas</h2><span class="count">${atr.length}</span></div><p class="hint">Tócala para completarla, cancelarla o cambiarla de día.</p><ul class="list">${atr.map(i => fila(i, { conFecha: true, aHoy: true })).join('')}</ul></div>`;
       if (items.length && !pend.length) cuerpo += `<p class="estado-nota">Día completado. ${items.length === 1 ? 'Hiciste tu misión de hoy.' : `Hiciste tus ${items.length} misiones de hoy.`}</p>`;
       cuerpo += `<div class="sec"><div class="sec-head"><h2>Pendientes de hoy</h2><span class="count">${pend.length}</span></div>${pend.length ? `<ul class="list">${pend.map(i => fila(i)).join('')}</ul>` : `<div class="empty-state"><span>${items.length ? 'Sin pendientes.' : 'No tienes misiones para hoy.'}</span></div>`}</div>`;
       if (hechas.length) cuerpo += `<div class="sec"><div class="sec-head"><h2>Hechas hoy</h2><span class="count">${hechas.length}</span></div><ul class="list">${hechas.map(i => fila(i)).join('')}</ul></div>`;
+      if (canceladas.length) cuerpo += `<div class="sec"><div class="sec-head"><h2>Canceladas hoy</h2><span class="count">${canceladas.length}</span></div><ul class="list">${canceladas.map(i => fila(i)).join('')}</ul></div>`;
     } else if (t === 'semana') {
       for (let d = 0; d < 7; d++) {
         const k = sumarDias(hoy, d);
@@ -1043,6 +1222,11 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       <div class="sec"><h2>Zona de cuidado</h2>
         <div class="panel"><div class="btns"><button class="btn danger" data-act="borrar-todo">Borrar todos mis datos</button></div></div>
       </div>
+      <div class="sec"><h2>Cómo estás abriendo LIFE</h2>
+        <div class="panel">
+          <p>${modoApp() === 'app' ? '<strong>App instalada.</strong> Se abre en pantalla completa desde su ícono.' : modoApp() === 'marco' ? '<strong>Vista previa de claude.ai.</strong> Para instalarla usa teteshen.github.io/life-the-game en Safari.' : '<strong>Navegador.</strong> Por eso ves las barras de Safari. Para pantalla completa: Compartir → «Agregar a pantalla de inicio» con «Abrir como app web» prendido, y abre LIFE desde el ícono. Si ya tenías un ícono viejo, bórralo primero.'}</p>
+        </div>
+      </div>
       <p class="version">LIFE THE GAME v${GAME.version} · esquema ${SCHEMA_VERSION}</p>`;
   }
 
@@ -1135,7 +1319,12 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
 
   /* ===== Hojas ===== */
   function abrirHoja(id) { document.getElementById(id).hidden = false; document.getElementById('scrim').hidden = false; ajustarTeclado(); }
-  function hojasAbiertas() { return ['sheet-det', 'sheet-form', 'sheet-confirm'].filter(id => !document.getElementById(id).hidden); }
+  function hojasAbiertas() { return ['sheet-det', 'sheet-form', 'sheet-confirm', 'sheet-estado'].filter(id => !document.getElementById(id).hidden); }
+  function abrirEstado() {
+    const actual = datos.ajustes.estadoAvatar.id;
+    document.getElementById('est-ops').innerHTML = ESTADOS.map(e => `<button class="est-op" data-act="set-estado" data-estado="${e.id}" style="--c:${e.c}" aria-pressed="${e.id === actual}"><i></i>${e.nombre}</button>`).join('');
+    abrirHoja('sheet-estado');
+  }
   function cerrarHoja(id) {
     document.getElementById(id).hidden = true;
     if (id === 'sheet-form') S.editId = null;
@@ -1169,26 +1358,35 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     const it = buscar(S.detId);
     if (!it) { cerrarHoja('sheet-det'); return; }
     const hoy = ahora().fecha;
+    const manana = sumarDias(hoy, 1);
     const hecha = it.estado === 'hecha';
+    const cancel = it.estado === 'cancelada';
+    const pendM = it.esMision && it.estado === 'pendiente';
     const xpVal = GAME.xpPorPrioridad[it.prioridad];
     const principal = it.esMision
       ? (hecha
         ? `<button class="btn grande" data-act="det-toggle" style="flex:1">Deshacer · −${it.xpOtorgado} XP</button>`
-        : `<button class="btn ok grande" data-act="det-toggle" style="flex:1">Completar · +${xpVal} XP</button>`)
+        : cancel
+          ? `<button class="btn grande" data-act="det-reactivar" style="flex:1">Reactivar misión</button>`
+          : `<button class="btn ok grande" data-act="det-toggle" style="flex:1">Completar · +${xpVal} XP</button>`)
       : `<button class="btn grande" data-act="det-mision" style="flex:1">Convertir en misión</button>`;
     document.getElementById('det-body').innerHTML = `
       <div class="grab"></div>
       <div class="sheet-head"><p class="eyebrow">${it.esMision ? 'Misión' : 'Actividad'} · ${nombreCat(it.categoria)}${it.esMision ? ' · prioridad ' + it.prioridad : ''}</p><button type="button" class="ghost" data-act="cerrar-det">Cerrar</button></div>
       <h3 id="det-h" style="font-size:24px">${esc(it.titulo)}</h3>
-      <div class="det-meta"><span class="det-hora">${it.hora || 'Sin hora'}</span><span class="cap">${etiquetaDia(it.fecha) === 'Hoy' ? 'Hoy, ' : etiquetaDia(it.fecha) === 'Mañana' ? 'Mañana, ' : ''}${fechaLarga(it.fecha)}</span></div>
-      ${hecha ? `<p class="estado-nota">Hecha · +${it.xpOtorgado} XP</p>` : (it.esMision && it.fecha < hoy ? '<p class="form-err">Atrasada</p>' : '')}
+      <div class="det-meta"><span class="det-hora">${rangoHora(it) || 'Sin hora'}</span><span class="cap">${etiquetaDia(it.fecha) === 'Hoy' ? 'Hoy, ' : etiquetaDia(it.fecha) === 'Mañana' ? 'Mañana, ' : ''}${fechaLarga(it.fecha)}</span></div>
+      ${hecha ? `<p class="estado-nota">Hecha · +${it.xpOtorgado} XP</p>` : cancel ? '<p class="hint">Cancelada · no da XP. Puedes reactivarla.</p>' : (pendM && it.fecha < hoy ? '<p class="form-err">Atrasada · complétala, cámbiala de día o cancélala</p>' : '')}
       ${it.notas ? `<p class="det-notas">${esc(it.notas)}</p>` : ''}
       ${it.demo ? '<p class="hint">Registro de ejemplo (ficticio).</p>' : ''}
       <div class="sheet-actions">${principal}</div>
-      ${it.esMision && !hecha ? `<div class="sheet-actions"><button class="btn" data-act="det-cal" style="flex:1">Recordatorio en Calendario · ${it.hora ? (datos.ajustes.avisoMin ? datos.ajustes.avisoMin + ' min antes' : 'a la hora') : '09:00'}</button></div>` : ''}
+      ${pendM ? `<div class="sheet-actions"><button class="btn" data-act="det-cal" style="flex:1">Recordatorio en Calendario · ${it.hora ? (datos.ajustes.avisoMin ? datos.ajustes.avisoMin + ' min antes' : 'a la hora') : '09:00'}</button></div>` : ''}
       <div class="sheet-actions">
-        <button class="btn" data-act="det-editar">Editar</button>
-        ${it.fecha !== hoy ? '<button class="btn" data-act="det-hoy">Pasar a hoy</button>' : '<button class="btn" data-act="det-manana">Pasar a mañana</button>'}
+        ${it.fecha !== hoy ? '<button class="btn" data-act="det-hoy">Pasar a hoy</button>' : ''}
+        ${it.fecha !== manana ? '<button class="btn" data-act="det-manana">Pasar a mañana</button>' : ''}
+        <button class="btn" data-act="det-editar">Editar u otro día</button>
+      </div>
+      <div class="sheet-actions">
+        ${pendM ? '<button class="btn" data-act="det-cancelar">Cancelar misión</button>' : ''}
         <button class="btn danger" data-act="det-eliminar">Eliminar</button>
       </div>`;
   }
@@ -1196,7 +1394,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   /* Formulario */
   const F = {
     form: document.getElementById('form-item'),
-    titulo: document.getElementById('f-titulo'), fecha: document.getElementById('f-fecha'), hora: document.getElementById('f-hora'),
+    titulo: document.getElementById('f-titulo'), fecha: document.getElementById('f-fecha'), hora: document.getElementById('f-hora'), horaFin: document.getElementById('f-horafin'),
     notas: document.getElementById('f-notas'), mision: document.getElementById('f-mision'), mas: document.getElementById('f-mas'),
     err: document.getElementById('f-err'), guardarBtn: document.getElementById('f-guardar'),
     h: document.getElementById('form-h'), estado: document.getElementById('f-estado')
@@ -1207,6 +1405,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     const hoy = ahora().fecha;
     document.querySelectorAll('[data-act="f-dia"]').forEach(b => b.setAttribute('aria-pressed', String(sumarDias(hoy, Number(b.dataset.dias)) === F.fecha.value)));
     document.getElementById('f-sinhora').setAttribute('aria-pressed', String(!F.hora.value));
+    document.querySelector('[data-act="f-sinfin"]').setAttribute('aria-pressed', String(!F.horaFin.value));
   }
   function abrirForm(opc) {
     opc = opc || {};
@@ -1216,6 +1415,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     F.titulo.value = it ? it.titulo : '';
     F.fecha.value = it ? it.fecha : (opc.fecha || ahora().fecha);
     F.hora.value = it ? (it.hora || '') : '';
+    F.horaFin.value = it ? (it.horaFin || '') : '';
     document.getElementById('f-cat-' + (it ? it.categoria : 'personal')).checked = true;
     document.getElementById('f-prio-' + (it ? it.prioridad : 'media')).checked = true;
     F.notas.value = it ? it.notas : '';
@@ -1247,6 +1447,10 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     if (!reFecha.test(F.fecha.value)) { errorForm('Elige un día.'); return; }
     if (hora) hora = hora.slice(0, 5);
     if (hora && !reHora.test(hora)) { errorForm('La hora no es válida.'); return; }
+    let horaFin = F.horaFin.value ? F.horaFin.value.slice(0, 5) : null;
+    if (horaFin && !reHora.test(horaFin)) { errorForm('La hora de fin no es válida.'); return; }
+    if (horaFin && !hora) { errorForm('Para poner hora de fin, primero pon la hora de inicio.'); return; }
+    if (horaFin && horaFin <= hora) { errorForm('La hora de fin tiene que ser después del inicio.'); return; }
     const categoria = (F.form.querySelector('input[name="f-cat"]:checked') || {}).value || 'personal';
     const prioridad = (F.form.querySelector('input[name="f-prio"]:checked') || {}).value || 'media';
     const esMision = F.mision.checked;
@@ -1259,21 +1463,24 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
         if (!ok) return;
         it.estado = 'pendiente'; it.xpOtorgado = 0; it.completadaEn = null;
       }
-      Object.assign(it, { titulo, fecha: F.fecha.value, hora, categoria, prioridad, notas: F.notas.value.trim(), esMision, actualizadoEn: t });
+      if (it.estado === 'cancelada' && !esMision) { it.estado = 'pendiente'; it.canceladaEn = null; }
+      Object.assign(it, { titulo, fecha: F.fecha.value, hora, horaFin, categoria, prioridad, notas: F.notas.value.trim(), esMision, actualizadoEn: t });
       guardar(); cerrarForm(); render();
       toast('Cambios guardados', null);
     } else {
-      const it = normalizarItem({ id: uid(), titulo, fecha: F.fecha.value, hora, categoria, prioridad, notas: F.notas.value.trim(), esMision, estado: 'pendiente', creadoEn: t, actualizadoEn: t });
+      const it = normalizarItem({ id: uid(), titulo, fecha: F.fecha.value, hora, horaFin, categoria, prioridad, notas: F.notas.value.trim(), esMision, estado: 'pendiente', creadoEn: t, actualizadoEn: t });
       datos.items.push(it);
       guardar(); cerrarForm();
       if (S.vista === 'agenda') { S.dia = it.fecha; S.mes = it.fecha.slice(0, 7); }
       render();
-      toast(`${esMision ? 'Misión' : 'Actividad'} agregada · ${etiquetaDia(it.fecha)}${it.hora ? ' ' + it.hora : ''}`, null);
+      toast(`${esMision ? 'Misión' : 'Actividad'} agregada · ${etiquetaDia(it.fecha)}${it.hora ? ' ' + rangoHora(it) : ''}`, null);
     }
   });
   F.fecha.addEventListener('change', syncChipsDia);
   F.hora.addEventListener('input', syncChipsDia);
   F.hora.addEventListener('change', syncChipsDia);
+  F.horaFin.addEventListener('input', syncChipsDia);
+  F.horaFin.addEventListener('change', syncChipsDia);
   F.titulo.addEventListener('focus', () => setTimeout(() => F.titulo.scrollIntoView({ block: 'nearest' }), 300));
 
   async function eliminar(id) {
@@ -1294,7 +1501,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     const vv = window.visualViewport;
     if (!vv) return;
     const abajo = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-    for (const id of ['sheet-form', 'sheet-confirm', 'sheet-det']) {
+    for (const id of ['sheet-form', 'sheet-confirm', 'sheet-det', 'sheet-estado']) {
       const el = document.getElementById(id);
       el.style.bottom = abajo + 'px';
       el.style.maxHeight = Math.max(240, vv.height - 12) + 'px';
@@ -1327,7 +1534,8 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       L.push('BEGIN:VEVENT', `UID:${it.id}@life-the-game`, `DTSTAMP:${icsUTC(new Date())}`);
       if (it.hora) {
         const ini = utcDeTJ(it.fecha, it.hora);
-        L.push(`DTSTART:${icsUTC(ini)}`, `DTEND:${icsUTC(new Date(ini.getTime() + 30 * 60000))}`);
+        const fin = it.horaFin ? utcDeTJ(it.fecha, it.horaFin) : new Date(ini.getTime() + 30 * 60000);
+        L.push(`DTSTART:${icsUTC(ini)}`, `DTEND:${icsUTC(fin)}`);
       } else {
         L.push(`DTSTART;VALUE=DATE:${it.fecha.replace(/-/g, '')}`, `DTEND;VALUE=DATE:${sumarDias(it.fecha, 1).replace(/-/g, '')}`);
       }
@@ -1451,14 +1659,28 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       case 'toggle': {
         const it = buscar(id);
         if (!it) break;
-        if (it.estado === 'hecha') deshacer(id); else completar(id, rectDe(b));
+        if (it.estado === 'hecha') deshacer(id); else if (it.estado === 'cancelada') reactivar(id); else completar(id, rectDe(b));
         break;
       }
       case 'a-hoy': moverA(id, ahora().fecha); break;
       case 'mtab': S.mtab = b.dataset.tab; render(); break;
-      case 'mes': { const d = aUTC(S.mes + '-01'); d.setUTCMonth(d.getUTCMonth() + Number(b.dataset.delta)); S.mes = aClave(d).slice(0, 7); render(); break; }
+      case 'ver-atrasadas': S.mtab = 'hoy'; ir('misiones'); break;
+      case 'aview': S.aview = b.dataset.v; render(); break;
+      case 'a-nav': {
+        const delta = Number(b.dataset.delta);
+        if (S.aview === 'mes') { const d = aUTC(S.mes + '-01'); d.setUTCMonth(d.getUTCMonth() + delta); S.mes = aClave(d).slice(0, 7); }
+        else { S.dia = sumarDias(S.dia, delta * (S.aview === 'semana' ? 7 : 1)); S.mes = S.dia.slice(0, 7); }
+        render(); break;
+      }
+      case 'dia-ver': S.dia = b.dataset.fecha; S.mes = S.dia.slice(0, 7); S.aview = 'dia'; render(); document.getElementById('main').scrollTop = 0; break;
       case 'mes-hoy': S.dia = ahora().fecha; S.mes = S.dia.slice(0, 7); render(); break;
       case 'dia': S.dia = b.dataset.fecha; S.mes = S.dia.slice(0, 7); render(); break;
+      case 'estado': abrirEstado(); break;
+      case 'set-estado': cambiarEstado(b.dataset.estado); break;
+      case 'cerrar-estado': cerrarHoja('sheet-estado'); break;
+      case 'ocultar-instalar': document.getElementById('banner-instalar').hidden = true; try { sessionStorage.setItem('lifeTheGame.avisoInstalar', '1'); } catch (e) {} break;
+      case 'det-cancelar': { const idd = S.detId; cerrarHoja('sheet-det'); cancelar(idd); break; }
+      case 'det-reactivar': { const idd = S.detId; cerrarHoja('sheet-det'); reactivar(idd); break; }
       case 'cerrar': cerrarForm(); break;
       case 'cerrar-det': cerrarHoja('sheet-det'); break;
       case 'det-toggle': {
@@ -1474,14 +1696,15 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       case 'det-eliminar': if (S.detId) eliminar(S.detId); break;
       case 'det-cal': { const it = buscar(S.detId); if (it) enviarICS([it], `life-${it.titulo.toLowerCase().replace(/[^a-z0-9áéíóúñ]+/gi, '-').slice(0, 30)}.ics`); break; }
       case 'aviso': datos.ajustes.avisoMin = Number(b.dataset.min); guardar(); render(); break;
-      case 'cal-hoy': enviarICS(delDia(ahora().fecha).filter(i => i.esMision && i.estado !== 'hecha'), `life-hoy-${ahora().fecha}.ics`); break;
+      case 'cal-hoy': enviarICS(delDia(ahora().fecha).filter(i => i.esMision && i.estado === 'pendiente'), `life-hoy-${ahora().fecha}.ics`); break;
       case 'cal-semana': {
         const h = ahora().fecha, fin = sumarDias(h, 6);
-        enviarICS(datos.items.filter(i => i.esMision && i.estado !== 'hecha' && i.fecha >= h && i.fecha <= fin).sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : ordenar(a, b)), `life-semana-${h}.ics`);
+        enviarICS(datos.items.filter(i => i.esMision && i.estado === 'pendiente' && i.fecha >= h && i.fecha <= fin).sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : ordenar(a, b)), `life-semana-${h}.ics`);
         break;
       }
       case 'f-dia': F.fecha.value = sumarDias(ahora().fecha, Number(b.dataset.dias)); syncChipsDia(); break;
-      case 'f-sinhora': F.hora.value = ''; syncChipsDia(); break;
+      case 'f-sinhora': F.hora.value = ''; F.horaFin.value = ''; syncChipsDia(); break;
+      case 'f-sinfin': F.horaFin.value = ''; syncChipsDia(); break;
       case 'lester': toast('Lester llega cuando integremos la voz. Este botón no usa el micrófono todavía.', null); break;
       case 'guardar-nombre': { const v = (document.getElementById('p-nombre').value || '').trim().slice(0, 30); if (v) { datos.ajustes.nombre = v; guardar(); render(); toast('Nombre guardado', null); } break; }
       case 'tema': datos.ajustes.tema = b.dataset.tema; guardar(); render(); break;
@@ -1497,11 +1720,13 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   document.getElementById('scrim').addEventListener('click', () => {
     if (!document.getElementById('sheet-confirm').hidden) { document.getElementById('confirm-no').click(); return; }
     if (!document.getElementById('sheet-form').hidden) { cerrarForm(); return; }
+    if (!document.getElementById('sheet-estado').hidden) { cerrarHoja('sheet-estado'); return; }
     cerrarHoja('sheet-det');
   });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     if (!document.getElementById('sheet-confirm').hidden) document.getElementById('confirm-no').click();
+    else if (!document.getElementById('sheet-estado').hidden) cerrarHoja('sheet-estado');
     else if (!document.getElementById('sheet-form').hidden) cerrarForm();
     else if (!document.getElementById('sheet-det').hidden) cerrarHoja('sheet-det');
   });
@@ -1568,11 +1793,26 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     }
   } catch (e) {}
 
+  /* ===== ¿App instalada o navegador? (para explicar por qué no sale en pantalla completa) ===== */
+  function modoApp() {
+    let enMarco = false;
+    try { enMarco = window.top !== window.self; } catch (e) { enMarco = true; }
+    if (enMarco) return 'marco';
+    const inst = navigator.standalone === true || (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches));
+    return inst ? 'app' : 'navegador';
+  }
+  (function avisoInstalar() {
+    const esIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    let visto = false;
+    try { visto = sessionStorage.getItem('lifeTheGame.avisoInstalar') === '1'; } catch (e) {}
+    document.getElementById('banner-instalar').hidden = !(esIOS && modoApp() === 'navegador' && location.protocol === 'https:' && !visto);
+  })();
+
   /* ===== Arranque ===== */
   document.getElementById('banner-storage').hidden = storageOK;
   ir((location.hash || '#inicio').slice(1), true);
 
   // Solo para pruebas automáticas (no modifica nada)
-  window.__LIFE = { GAME, get datos() { return datos; }, nivelDe, xpTotal, ahora, celebrarNivel, crearICS, utcDeTJ };
+  window.__LIFE = { GAME, SCHEMA_VERSION, get datos() { return datos; }, nivelDe, xpTotal, ahora, celebrarNivel, crearICS, utcDeTJ, migrar, modoApp };
 })();
 </script>
