@@ -23,15 +23,25 @@
   .btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   button { font: inherit; min-height: 52px; border-radius: 14px; border: 1px solid var(--line); background: #141418; color: var(--ink); font-weight: 700; font-size: 15px; }
   button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-  button.nivel { grid-column: 1 / -1; background: var(--accent); border-color: var(--accent); color: #fff; }
-  button:disabled { opacity: .45; }
-  .cargando { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: var(--muted); font-size: 15px; }
-  .cargando b { display: block; color: var(--ink); font-size: 18px; margin-bottom: 6px; }
+  button.nivel { grid-column: span 2; background: var(--accent); border-color: var(--accent); color: #fff; }
   .nivel-pop { position: fixed; left: 50%; top: 17%; transform: translate(-50%, -50%) scale(.6); opacity: 0; pointer-events: none; text-align: center; transition: transform .35s cubic-bezier(.2, 1.4, .4, 1), opacity .25s; }
   .nivel-pop.on { transform: translate(-50%, -50%) scale(1); opacity: 1; }
   .nivel-pop small { display: block; font-weight: 700; letter-spacing: .2em; font-size: 12px; color: #ff6a70; text-transform: uppercase; }
   .nivel-pop b { display: block; font-size: 46px; font-weight: 900; letter-spacing: .02em; text-shadow: 0 0 24px rgba(179, 38, 45, .8); }
-  @media (prefers-reduced-motion: reduce) { .nivel-pop { transition: none; } }
+  /* Hoja para cambiar el look */
+  .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .35); opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .scrim.on { opacity: 1; pointer-events: auto; }
+  .hoja { position: fixed; left: 0; right: 0; bottom: 0; max-height: 62vh; overflow-y: auto; background: #111115; border-top: 1px solid var(--line); border-radius: 20px 20px 0 0; padding: 14px 16px calc(env(safe-area-inset-bottom) + 16px); transform: translateY(105%); transition: transform .25s ease; }
+  .hoja.on { transform: none; }
+  .hoja h2 { margin: 0 0 4px; font-size: 17px; display: flex; justify-content: space-between; align-items: center; }
+  .hoja h2 button { min-height: 44px; padding: 0 16px; font-size: 14px; }
+  .fila { margin-top: 12px; }
+  .fila > span { display: block; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+  .chip { width: 44px; height: 44px; min-height: 44px; border-radius: 50%; padding: 0; border: 2px solid rgba(255, 255, 255, .18); }
+  .chip[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+  .chip.txt { width: auto; border-radius: 22px; padding: 0 16px; font-size: 14px; background: #1b1b21; }
+  @media (prefers-reduced-motion: reduce) { .nivel-pop, .hoja, .scrim { transition: none; } }
 </style>
 </head>
 <body>
@@ -40,191 +50,347 @@
   <div class="marca">LIFE <small>Prueba de avatar 3D</small></div>
   <a class="volver" href="./">‹ Volver a LIFE</a>
 </div>
-<div class="diag" id="diag">Cargando…</div>
-<div class="cargando" id="cargando"><div><b>Cargando tu avatar…</b>Son como 1.3 MB. Solo la primera vez tarda.</div></div>
+<div class="diag" id="diag">Midiendo…</div>
 <div class="nivel-pop" id="pop" aria-live="polite"><small>Subiste de nivel</small><b>NIVEL 2</b></div>
 <div class="panel">
   <p>Arrastra para girarlo. Es una prueba: tu app y tus datos no cambian.</p>
   <div class="btns">
-    <button data-anim="reposo" aria-pressed="true" disabled>Reposo</button>
-    <button data-anim="sentado" aria-pressed="false" disabled>Sentado</button>
-    <button data-anim="giro" aria-pressed="false" disabled>Girar solo</button>
-    <button class="nivel" data-anim="nivel" disabled>▲ Probar «subir de nivel»</button>
+    <button data-anim="reposo" aria-pressed="true">Reposo</button>
+    <button data-anim="sentado" aria-pressed="false">Sentado</button>
+    <button data-anim="saludo" aria-pressed="false">Saludar</button>
+    <button class="nivel" data-anim="nivel">▲ Subir de nivel</button>
+    <button data-anim="look">🎨 Look</button>
   </div>
+</div>
+<div class="scrim" id="scrim"></div>
+<div class="hoja" id="hoja" role="dialog" aria-label="Cambiar look">
+  <h2>Cambia tu look <button id="cerrar">Listo</button></h2>
+  <div id="opciones"></div>
 </div>
 
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.min.js" } }
 </script>
 <script type="module">
-// Personaje: «Universal Base Characters» y animaciones «Universal Animation Library» de Quaternius (licencia CC0).
+// Avatar original de LIFE, armado por código con formas redondeadas (sin modelos descargados).
 // Motor 3D: three.js r160 (licencia MIT), copiado en ./vendor para que funcione sin internet.
 import * as THREE from 'three';
-import { GLTFLoader } from './vendor/jsm/loaders/GLTFLoader.js';
 
 const t0 = performance.now();
 const diag = document.getElementById('diag');
 const canvas = document.getElementById('escena');
-function falla(msg) { document.getElementById('cargando').innerHTML = `<div><b>No se pudo cargar</b>${msg}</div>`; diag.textContent = 'Error'; }
 
 let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-} catch (e) { falla('Este navegador no soporta 3D (WebGL).'); throw e; }
+} catch (e) { diag.textContent = 'Este navegador no soporta 3D (WebGL).'; throw e; }
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.1;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#0b0b0f');
 scene.fog = new THREE.Fog('#0b0b0f', 6, 14);
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
 
-// Luces: ambiente frío, principal cálida y contraluz rojo (estética de LIFE de noche).
-scene.add(new THREE.HemisphereLight('#c9d4ff', '#1a1014', 0.9));
-const key = new THREE.DirectionalLight('#fff1e0', 2.2); key.position.set(2.5, 4, 3); scene.add(key);
-const rim = new THREE.DirectionalLight('#ff2a35', 2.6); rim.position.set(-3, 2.5, -3); scene.add(rim);
-const fill = new THREE.DirectionalLight('#7f8cff', 0.6); fill.position.set(-3, 1.5, 2); scene.add(fill);
+// Luces: ambiente suave, principal cálida y contraluz rojo (estética de LIFE de noche).
+scene.add(new THREE.HemisphereLight('#dfe6ff', '#2a1a1e', 1.25));
+const key = new THREE.DirectionalLight('#fff1e0', 2.1); key.position.set(2, 3.5, 3.5); scene.add(key);
+const rim = new THREE.DirectionalLight('#ff2a35', 2.4); rim.position.set(-3, 2.5, -3); scene.add(rim);
+const fill = new THREE.DirectionalLight('#8f9cff', 0.7); fill.position.set(-3, 1.2, 2.5); scene.add(fill);
 
-// Piso: disco oscuro con sombra suave dibujada (sin sombras en tiempo real, para ahorrar batería).
-const sombraTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(0,0,0,.65)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+// Piso con sombra suave dibujada (sin sombras en tiempo real, para ahorrar batería).
+const sombraTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(0,0,0,.7)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
 const piso = new THREE.Mesh(new THREE.CircleGeometry(3.2, 48), new THREE.MeshStandardMaterial({ color: '#15151b', roughness: .95 }));
 piso.rotation.x = -Math.PI / 2; scene.add(piso);
-const aro = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.66, 64), new THREE.MeshBasicMaterial({ color: '#b3262d', transparent: true, opacity: .55 }));
+const aro = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.59, 64), new THREE.MeshBasicMaterial({ color: '#b3262d', transparent: true, opacity: .55 }));
 aro.rotation.x = -Math.PI / 2; aro.position.y = 0.004; scene.add(aro);
-const sombra = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: sombraTex, transparent: true, depthWrite: false }));
+const sombra = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: sombraTex, transparent: true, depthWrite: false }));
 sombra.rotation.x = -Math.PI / 2; sombra.position.y = 0.006; scene.add(sombra);
 
-// Ropa urbana pintada encima del cuerpo base, según el hueso que mueve cada parte:
-// 0 piel · 1 sudadera · 2 pantalón · 3 tenis. Así la ropa sigue al cuerpo en cualquier animación.
-const ROPA = { sudadera: new THREE.Color('#17171b'), pantalon: new THREE.Color('#34405a'), tenis: new THREE.Color('#ededf0'), detalle: new THREE.Color('#b3262d') };
-function regionDeHueso(n) {
-  n = n.toLowerCase();
-  if (/^(foot|ball|toe)/.test(n)) return 3;
-  if (/^(pelvis|thigh|calf)/.test(n)) return 2;
-  if (/^(spine|clavicle|upperarm)/.test(n)) return 1; // playera: antebrazos descubiertos
-  return 0;
-}
-function vestir(mesh) {
-  const regiones = mesh.skeleton.bones.map(b => regionDeHueso(b.name));
-  const mat = mesh.material;
-  mat.onBeforeCompile = sh => {
-    sh.uniforms.uRegion = { value: regiones };
-    sh.uniforms.uSudadera = { value: ROPA.sudadera };
-    sh.uniforms.uPantalon = { value: ROPA.pantalon };
-    sh.uniforms.uTenis = { value: ROPA.tenis };
-    sh.uniforms.uDetalle = { value: ROPA.detalle };
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform float uRegion[${regiones.length}];\nvarying vec4 vRopa;`)
-      .replace('#include <skinbase_vertex>', `#include <skinbase_vertex>
-        vRopa = vec4(0.0);
-        for (int i = 0; i < 4; i++) { int r = int(uRegion[int(skinIndex[i])] + 0.5); vRopa[r] += skinWeight[i]; }`);
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec4 vRopa;\nuniform vec3 uSudadera; uniform vec3 uPantalon; uniform vec3 uTenis; uniform vec3 uDetalle;`)
-      .replace('#include <map_fragment>', `#include <map_fragment>
-        float mx = max(max(vRopa.x, vRopa.y), max(vRopa.z, vRopa.w));
-        if (mx == vRopa.y) diffuseColor.rgb = uSudadera * (0.85 + 0.3 * diffuseColor.g);
-        else if (mx == vRopa.z) diffuseColor.rgb = uPantalon * (0.8 + 0.4 * diffuseColor.g);
-        else if (mx == vRopa.w) diffuseColor.rgb = uTenis;`);
-  };
-  mat.needsUpdate = true;
+// ---------- Look (colores) ----------
+const OPC = {
+  piel: ['#f3cfae', '#e0ab84', '#c08a62', '#93603f', '#5f3c28'],
+  pelo: ['#17100c', '#3b2416', '#6e4a2b', '#c9a25a', '#7d1e22'],
+  cabeza: ['corto', 'gorra', 'rapado'],
+  sudadera: ['#17171b', '#8f1d23', '#5f5f68', '#e6e6ea', '#4a5a3a', '#24324d'],
+  pantalon: ['#1c1c22', '#54545c', '#34405a', '#a8957a', '#3d4a36'],
+  tenis: ['#ededf0', '#1a1a1f', '#a3232b', '#8a8a92']
+};
+const NOMBRES = { piel: 'Piel', pelo: 'Pelo', cabeza: 'Cabeza', sudadera: 'Sudadera', pantalon: 'Pants', tenis: 'Tenis' };
+const TXT_CABEZA = { corto: 'Corto', gorra: 'Gorra', rapado: 'Rapado' };
+const LOOK_KEY = 'lifeTheGame.avatarPrueba';
+const look = { piel: OPC.piel[1], pelo: OPC.pelo[0], cabeza: 'corto', sudadera: OPC.sudadera[0], pantalon: OPC.pantalon[2], tenis: OPC.tenis[0] };
+try { const g = JSON.parse(localStorage.getItem(LOOK_KEY) || 'null'); if (g) for (const k in look) if (OPC[k].includes(g[k])) look[k] = g[k]; } catch (e) { /* sin guardar: se usa el look por defecto */ }
+
+const mat = (color, roughness = 0.8) => new THREE.MeshStandardMaterial({ color, roughness });
+const M = {
+  piel: mat('#e0ab84', 0.55), pielOsc: mat('#c99470', 0.6),
+  pelo: mat('#17100c', 0.9),
+  sudadera: mat('#17171b'), sudaderaOsc: mat('#101013'),
+  pantalon: mat('#34405a'), pantalonOsc: mat('#28314a'),
+  tenis: mat('#ededf0', 0.6), suela: mat('#f7f7f7', 0.7), detalle: mat('#b3262d', 0.6),
+  gorra: mat('#b3262d', 0.8), cordon: mat('#e9e9ee', 0.7),
+  ojo: mat('#ffffff', 0.3), iris: mat('#3a2416', 0.25), pupila: mat('#0b0b0d', 0.2), brillo: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+  boca: mat('#5a1a1e', 0.5), lengua: mat('#c4505a', 0.5), dientes: mat('#ffffff', 0.4)
+};
+const osc = (hex, f) => new THREE.Color(hex).multiplyScalar(f);
+
+// Logo LIFE en el pecho (textura dibujada).
+const logoCanvas = document.createElement('canvas'); logoCanvas.width = 256; logoCanvas.height = 128;
+const logoTex = new THREE.CanvasTexture(logoCanvas); logoTex.colorSpace = THREE.SRGBColorSpace; logoTex.anisotropy = 4;
+function pintarLogo(claro) {
+  const g = logoCanvas.getContext('2d'); g.clearRect(0, 0, 256, 128);
+  g.fillStyle = claro ? '#17171b' : '#f2f2f4';
+  g.font = '900 92px -apple-system, "Segoe UI", Roboto, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('LIFE', 128, 70);
+  g.fillStyle = '#b3262d'; g.fillRect(70, 112, 116, 9);
+  logoTex.needsUpdate = true;
 }
 
-// Silla gamer sencilla para la animación de sentado (se ve solo en esa).
+// ---------- Cuerpo ----------
+const ESF = new THREE.SphereGeometry(1, 32, 20);
+const esfera = (m, sx, sy, sz, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(ESF, m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); return o; };
+const capsula = (m, r, largo, y) => { const o = new THREE.Mesh(new THREE.CapsuleGeometry(r, largo, 6, 18), m); o.position.y = y; return o; };
+const aroM = (m, r, tubo, y, esz = 1) => { const o = new THREE.Mesh(new THREE.TorusGeometry(r, tubo, 10, 28), m); o.rotation.x = Math.PI / 2; o.position.y = y; o.scale.set(1, esz, 1); return o; };
+const grupo = (padre, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); padre.add(g); return g; };
+
+const raiz = new THREE.Group(); scene.add(raiz);
+const J = {}; // articulaciones
+J.cadera = grupo(raiz);
+J.cadera.add(esfera(M.pantalon, 0.148, 0.1, 0.112, 0, 0.02, 0));
+
+// Torso con sudadera
+J.torso = grupo(J.cadera, 0, 0.02, 0);
+{
+  const t = capsula(M.sudadera, 0.16, 0.14, 0.2); t.scale.set(1.06, 1, 0.76); J.torso.add(t);
+  J.torso.add(aroM(M.sudaderaOsc, 0.152, 0.026, 0.015, 0.76));            // resorte de abajo
+  J.torso.add(esfera(M.sudaderaOsc, 0.1, 0.055, 0.03, 0, 0.1, 0.112));    // bolsa canguro
+  for (const s of [-1, 1]) { const c = capsula(M.cordon, 0.0075, 0.065, 0.3); c.position.set(s * 0.032, 0.3, 0.124); c.rotation.z = s * 0.08; J.torso.add(c); }
+  const logo = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.05), new THREE.MeshStandardMaterial({ map: logoTex, transparent: true, roughness: 0.8 }));
+  logo.position.set(0, 0.215, 0.129); J.torso.add(logo);
+  const capucha = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.045, 12, 28), M.sudadera);
+  capucha.position.set(0, 0.405, -0.035); capucha.rotation.x = Math.PI / 2 - 0.45; J.torso.add(capucha);
+}
+
+// Cuello y cabeza
+J.cuello = grupo(J.torso, 0, 0.42, 0);
+{ const n = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.09, 16), M.piel); n.position.y = 0.03; J.cuello.add(n); }
+J.cabeza = grupo(J.cuello, 0, 0.05, 0);
+const R = 0.2; // radio de la cabeza
+const cara = grupo(J.cabeza, 0, 0.19, 0);
+cara.add(esfera(M.piel, R, R * 1.08, R * 0.98));
+for (const s of [-1, 1]) cara.add(esfera(M.piel, 0.026, 0.048, 0.04, s * R * 0.99, -0.005, -0.005)); // orejas
+cara.add(esfera(M.pielOsc, 0.024, 0.022, 0.024, 0, -0.035, R * 0.97)); // nariz
+// Ojos grandes y expresivos
+const sobreCara = (x, y) => { const v = new THREE.Vector3(x, y, 0); v.z = Math.sqrt(Math.max(0, 1 - (x / R) ** 2 - (y / (R * 1.08)) ** 2)) * R * 0.98; return v; };
+const ojos = [];
+for (const s of [-1, 1]) {
+  const g = grupo(cara); const p = sobreCara(s * 0.07, 0.012); g.position.copy(p).addScaledVector(p.clone().normalize(), -0.004);
+  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(p.x * 0.6, p.y * 0.3, p.z).normalize()); // mira al frente
+  g.add(esfera(M.ojo, 0.042, 0.056, 0.03, 0, 0, 0));
+  g.add(esfera(M.iris, 0.027, 0.033, 0.012, s * -0.003, -0.004, 0.022));
+  g.add(esfera(M.pupila, 0.014, 0.017, 0.008, s * -0.003, -0.004, 0.03));
+  g.add(esfera(M.brillo, 0.008, 0.008, 0.005, s * -0.011, 0.009, 0.036));
+  ojos.push(g);
+}
+const cejas = [];
+for (const s of [-1, 1]) {
+  const c = capsula(M.pelo, 0.0095, 0.04, 0); const p = sobreCara(s * 0.074, 0.08); c.position.copy(p); c.position.z += 0.004;
+  c.rotation.z = Math.PI / 2 + s * 0.12; c.rotation.y = s * 0.35; cara.add(c); cejas.push({ m: c, y: p.y });
+}
+// Boca: sonrisa y boca abierta (para festejar)
+const sonrisa = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.0075, 8, 20, Math.PI), M.boca);
+{ const p = sobreCara(0, -0.085); sonrisa.position.copy(p); sonrisa.rotation.z = Math.PI; sonrisa.rotation.x = -0.35; cara.add(sonrisa); }
+const bocaAbierta = grupo(cara); { const p = sobreCara(0, -0.09); bocaAbierta.position.copy(p); bocaAbierta.rotation.x = -0.35;
+  bocaAbierta.add(esfera(M.boca, 0.036, 0.028, 0.012)); bocaAbierta.add(esfera(M.lengua, 0.022, 0.012, 0.01, 0, -0.012, 0.004)); bocaAbierta.add(esfera(M.dientes, 0.026, 0.007, 0.01, 0, 0.018, 0.004)); }
+bocaAbierta.visible = false;
+// Peinados
+const pelo = {
+  corto: (() => { const g = grupo(cara); const m = new THREE.Mesh(new THREE.SphereGeometry(R * 1.045, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), M.pelo);
+    m.scale.set(1, 1.1, 1); m.rotation.x = -0.42; m.position.set(0, 0.012, -0.006); g.add(m);
+    const copete = esfera(M.pelo, 0.13, 0.04, 0.075, 0.025, R * 0.9, 0.105); copete.rotation.set(-0.75, 0, -0.18); g.add(copete);
+    for (const s of [-1, 1]) g.add(esfera(M.pelo, 0.03, 0.06, 0.05, s * R * 0.95, 0.05, -0.02)); // patillas
+    return g; })(),
+  gorra: (() => { const g = grupo(cara); const d = new THREE.Mesh(new THREE.SphereGeometry(R * 1.07, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), M.gorra);
+    d.rotation.x = -0.18; d.position.y = 0.02; g.add(d);
+    const v = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.014, 28, 1, false, -Math.PI / 2, Math.PI), M.gorra);
+    v.scale.set(1, 1, 0.85); v.position.set(0, 0.075, 0.16); v.rotation.x = 0.12; g.add(v);
+    g.add(esfera(M.gorra, 0.02, 0.012, 0.02, 0, R * 1.07 + 0.012, -0.03));
+    for (const s of [-1, 1]) g.add(esfera(M.pelo, 0.028, 0.05, 0.045, s * R * 0.96, 0.03, -0.02));
+    return g; })(),
+  rapado: (() => { const g = grupo(cara); const m = new THREE.Mesh(new THREE.SphereGeometry(R * 1.012, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), M.pelo);
+    m.scale.set(1, 1.085, 1); m.rotation.x = -0.5; m.position.y = 0.005; g.add(m); return g; })()
+};
+
+// Brazos
+function brazo(s) {
+  const hombro = grupo(J.torso, s * 0.19, 0.355, 0);
+  hombro.add(esfera(M.sudadera, 0.064, 0.064, 0.064));
+  hombro.add(capsula(M.sudadera, 0.053, 0.1, -0.1));
+  const codo = grupo(hombro, 0, -0.205, 0);
+  codo.add(esfera(M.sudadera, 0.05, 0.05, 0.05));
+  codo.add(capsula(M.sudadera, 0.047, 0.09, -0.085));
+  codo.add(aroM(M.sudaderaOsc, 0.042, 0.016, -0.17));
+  const mano = grupo(codo, 0, -0.19, 0);
+  mano.add(esfera(M.piel, 0.042, 0.052, 0.034, 0, -0.035, 0));
+  mano.add(esfera(M.piel, 0.016, 0.026, 0.016, -s * 0.03, -0.025, 0.02));
+  return { hombro, codo, mano };
+}
+J.bL = brazo(1); J.bR = brazo(-1);
+
+// Piernas con pants y tenis
+function pierna(s) {
+  const muslo = grupo(J.cadera, s * 0.08, -0.02, 0);
+  muslo.add(capsula(M.pantalon, 0.07, 0.13, -0.135));
+  const rodilla = grupo(muslo, 0, -0.27, 0);
+  rodilla.add(esfera(M.pantalon, 0.064, 0.064, 0.064));
+  rodilla.add(capsula(M.pantalon, 0.06, 0.14, -0.12));
+  rodilla.add(aroM(M.pantalonOsc, 0.054, 0.018, -0.225));
+  const tobillo = grupo(rodilla, 0, -0.25, 0);
+  tobillo.add(esfera(M.tenis, 0.066, 0.056, 0.115, 0, -0.03, 0.035));
+  tobillo.add(esfera(M.suela, 0.071, 0.022, 0.125, 0, -0.065, 0.035));
+  tobillo.add(esfera(M.detalle, 0.068, 0.012, 0.085, 0, -0.04, 0.01));
+  tobillo.add(esfera(M.cordon, 0.03, 0.012, 0.045, 0, 0.012, 0.06));
+  return { muslo, rodilla, tobillo };
+}
+J.pL = pierna(1); J.pR = pierna(-1);
+const ALTO_CADERA = 0.02 + 0.27 + 0.25 + 0.087; // del piso a la cadera, de pie
+const ALTO_SENTADO = 0.02 + 0.25 + 0.087;
+
+// Silla gamer (solo en «sentado»)
 const silla = new THREE.Group();
 {
-  const negro = new THREE.MeshStandardMaterial({ color: '#16161b', roughness: .6 });
-  const rojo = new THREE.MeshStandardMaterial({ color: '#8f1d23', roughness: .5 });
-  const asiento = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.09, 0.52), negro); asiento.position.set(0, 0.47, 0); silla.add(asiento);
-  const respaldo = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.78, 0.09), negro); respaldo.position.set(0, 0.9, -0.27); respaldo.rotation.x = -0.12; silla.add(respaldo);
-  const franja = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.74, 0.095), rojo); franja.position.copy(respaldo.position); franja.rotation.x = -0.12; franja.position.z += 0.002; silla.add(franja);
-  const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.36, 12), negro); poste.position.set(0, 0.25, 0); silla.add(poste);
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 5), negro); base.position.set(0, 0.06, 0); silla.add(base);
+  const negro = mat('#16161b', 0.6), rojo = mat('#8f1d23', 0.5);
+  const asiento = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.07, 0.44), negro); asiento.position.set(0, 0.225, -0.02); silla.add(asiento);
+  const respaldo = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.7, 0.08), negro); respaldo.position.set(0, 0.58, -0.24); respaldo.rotation.x = -0.1; silla.add(respaldo);
+  const franja = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.66, 0.085), rojo); franja.position.copy(respaldo.position); franja.position.z += 0.003; franja.rotation.x = -0.1; silla.add(franja);
+  const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.17, 12), negro); poste.position.set(0, 0.11, -0.02); silla.add(poste);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.035, 5), negro); base.position.set(0, 0.03, -0.02); silla.add(base);
 }
-silla.visible = false;
-silla.position.set(0, -0.04, -0.12);
+silla.visible = false; raiz.add(silla);
 
-const loader = new GLTFLoader();
-const cargar = url => new Promise((ok, mal) => loader.load(url, ok, undefined, mal));
-const raiz = new THREE.Group(); scene.add(raiz);
-let mixer, acciones = {}, actual = null, giraSolo = false;
+function aplicarLook() {
+  M.piel.color.set(look.piel); M.pielOsc.color.copy(osc(look.piel, 0.88));
+  M.pelo.color.set(look.pelo);
+  M.sudadera.color.set(look.sudadera); M.sudaderaOsc.color.copy(osc(look.sudadera, look.sudadera === '#17171b' ? 0.7 : 0.82));
+  M.pantalon.color.set(look.pantalon); M.pantalonOsc.color.copy(osc(look.pantalon, 0.8));
+  M.tenis.color.set(look.tenis); M.suela.color.set(look.tenis === '#ededf0' ? '#f7f7f7' : '#ededf0');
+  M.detalle.color.set(look.tenis === '#a3232b' ? '#ededf0' : '#b3262d');
+  M.gorra.color.set(look.sudadera === '#8f1d23' ? '#17171b' : '#b3262d');
+  for (const k in pelo) pelo[k].visible = k === look.cabeza;
+  cejas.forEach(c => c.m.material = M.pelo);
+  pintarLogo(new THREE.Color(look.sudadera).getHSL({}).l > 0.6);
+}
+aplicarLook();
 
-try {
-  const [cuerpo, pelo, anims] = await Promise.all([
-    cargar('./avatar/cuerpo.gltf'), cargar('./avatar/pelo.gltf'),
-    fetch('./avatar/animaciones.json').then(r => { if (!r.ok) throw new Error('animaciones ' + r.status); return r.json(); })
-  ]);
-  const modelo = cuerpo.scene;
-  let piel = null;
-  modelo.traverse(o => { if (o.isSkinnedMesh) { o.frustumCulled = false; if (!piel || o.geometry.attributes.position.count > piel.geometry.attributes.position.count) piel = o; } });
-  vestir(piel);
-  // Pelo y cejas: se amarran al esqueleto del cuerpo por nombre de hueso.
-  const huesos = {}; piel.skeleton.bones.forEach(b => huesos[b.name] = b);
-  // Las cejas vienen dentro del cuerpo con la textura del pelo; sin transparencia se ven blancas, así que van en color sólido.
-  modelo.traverse(o => { if (o.isMesh && o.material && /hair/i.test(o.material.name)) o.material = new THREE.MeshStandardMaterial({ color: '#17100c', roughness: 1 }); });
-  const mallas = []; pelo.scene.traverse(o => { if (o.isSkinnedMesh) mallas.push(o); });
-  for (const m of mallas) {
-    const bones = m.skeleton.bones.map(b => huesos[b.name] || b);
-    m.bind(new THREE.Skeleton(bones, m.skeleton.boneInverses), m.bindMatrix);
-    m.frustumCulled = false;
-    m.material.color = new THREE.Color('#2a1d16');
-    piel.parent.add(m);
+// ---------- Animación (poses calculadas, sin archivos) ----------
+const POSE_KEYS = ['y', 'cx', 'cz', 'tx', 'ty', 'tz', 'hx', 'hy', 'hz', 'lsx', 'lsz', 'rsx', 'rsz', 'lc', 'rc', 'llx', 'llz', 'rlx', 'rlz', 'lk', 'rk', 'la', 'ra'];
+const cero = () => Object.fromEntries(POSE_KEYS.map(k => [k, 0]));
+const mirar = t => ({ hy: Math.sin(t * 0.37) * 0.28 + Math.sin(t * 0.91) * 0.08, hx: Math.sin(t * 0.53) * 0.05 - 0.03, hz: Math.sin(t * 0.6) * 0.04 });
+const POSES = {
+  reposo(t) {
+    const p = cero(), b = Math.sin(t * 1.8), sw = Math.sin(t * 0.6) * 0.025;
+    Object.assign(p, mirar(t));
+    p.y = ALTO_CADERA; p.cz = sw; p.tx = 0.03 + b * 0.012; p.tz = -sw * 0.8;
+    p.lsx = Math.sin(t * 0.9) * 0.05; p.rsx = -p.lsx; p.lsz = 0.14 + b * 0.015; p.rsz = -p.lsz; p.lc = p.rc = -0.2;
+    p.llz = 0.03 - sw; p.rlz = -0.03 - sw;
+    return p;
+  },
+  sentado(t) {
+    const p = cero(), b = Math.sin(t * 1.6);
+    Object.assign(p, mirar(t * 0.8));
+    p.y = ALTO_SENTADO; p.tx = -0.08 + b * 0.012;
+    p.lsx = p.rsx = -0.45; p.lsz = 0.12; p.rsz = -0.12; p.lc = p.rc = -0.95;
+    p.llx = p.rlx = -Math.PI / 2; p.llz = 0.06; p.rlz = -0.06; p.lk = p.rk = Math.PI / 2;
+    return p;
+  },
+  saludo(t) {
+    const p = POSES.reposo(t);
+    p.rsz = -2.75; p.rsx = -0.15; p.rc = -0.35 + Math.sin(t * 9) * 0.35; p.hz = -0.12; p.hy = 0.1; p.tz = 0.04;
+    return p;
+  },
+  festejo(t) {
+    const p = cero(), f = (t * 1.5) % 1, j = Math.max(0, Math.sin(f * Math.PI * 2)), agacha = Math.max(0, -Math.sin(f * Math.PI * 2));
+    p.y = ALTO_CADERA + j * 0.12 - agacha * 0.06;
+    p.llx = p.rlx = -0.35 * agacha; p.lk = p.rk = 0.7 * agacha; p.la = p.ra = -0.35 * agacha + j * 0.25;
+    p.lsz = 2.6 + Math.sin(t * 12) * 0.15; p.rsz = -2.6 - Math.sin(t * 12 + 1) * 0.15; p.lsx = p.rsx = -0.15; p.lc = p.rc = -0.35;
+    p.tx = -0.1 + agacha * 0.25; p.hx = -0.18; p.llz = 0.05; p.rlz = -0.05;
+    return p;
   }
-  raiz.add(modelo);
-  raiz.add(silla);
-  // Escala y centro a partir del tamaño real del modelo (mide ~1.8 m).
-  const caja = new THREE.Box3().setFromObject(modelo);
-  const alto = caja.max.y - caja.min.y || 1.8;
-  const esc = 1.8 / alto;
-  modelo.scale.multiplyScalar(esc);
-  modelo.position.y -= caja.min.y * esc;
-  mixer = new THREE.AnimationMixer(modelo);
-  const clips = anims.map(a => THREE.AnimationClip.parse(a));
-  const porNombre = n => clips.find(c => c.name === n);
-  acciones.reposo = mixer.clipAction(porNombre('Idle_Loop'));
-  acciones.sentado = mixer.clipAction(porNombre('Sitting_Idle_Loop'));
-  acciones.baile = mixer.clipAction(porNombre('Dance_Loop'));
-  acciones.reposo.play(); actual = acciones.reposo;
-  document.getElementById('cargando').remove();
-  document.querySelectorAll('button[data-anim]').forEach(b => b.disabled = false);
-  diag.dataset.carga = ((performance.now() - t0) / 1000).toFixed(1);
-} catch (e) {
-  console.error(e);
-  falla('Revisa tu conexión y vuelve a abrir la página. (' + (e && e.message ? e.message : e) + ')');
+};
+const pose = POSES.reposo(0);
+let estado = 'reposo', estadoBase = 'reposo', tEstado = 0, finFestejo = null;
+function aplicarPose(p) {
+  J.cadera.position.y = p.y; J.cadera.rotation.set(p.cx, 0, p.cz);
+  J.torso.rotation.set(p.tx, p.ty, p.tz);
+  J.cabeza.rotation.set(p.hx, p.hy, p.hz);
+  J.bL.hombro.rotation.set(p.lsx, 0, p.lsz); J.bR.hombro.rotation.set(p.rsx, 0, p.rsz);
+  J.bL.codo.rotation.x = p.lc; J.bR.codo.rotation.x = p.rc;
+  J.pL.muslo.rotation.set(p.llx, 0, p.llz); J.pR.muslo.rotation.set(p.rlx, 0, p.rlz);
+  J.pL.rodilla.rotation.x = p.lk; J.pR.rodilla.rotation.x = p.rk;
+  J.pL.tobillo.rotation.x = p.la; J.pR.tobillo.rotation.x = p.ra;
 }
 
-function poner(nombre, fade = 0.35) {
-  const sig = acciones[nombre];
-  if (!sig || sig === actual) return;
-  sig.reset().play();
-  if (actual) actual.crossFadeTo(sig, fade, false);
-  actual = sig;
-  silla.visible = nombre === 'sentado';
+// Parpadeo
+let proxParpadeo = 2, parpadeo = 0;
+function expresion(dt, t) {
+  proxParpadeo -= dt;
+  if (proxParpadeo <= 0) { parpadeo = 0.14; proxParpadeo = 2.5 + Math.random() * 3; }
+  parpadeo = Math.max(0, parpadeo - dt);
+  const ab = parpadeo > 0 ? 0.12 : 1;
+  ojos.forEach(o => o.scale.y = ab);
+  const feliz = estado === 'festejo' || estado === 'saludo';
+  sonrisa.visible = !feliz || estado === 'saludo'; bocaAbierta.visible = estado === 'festejo';
+  cejas.forEach(c => c.m.position.y = c.y + (feliz ? 0.012 : 0) + (estado === 'festejo' ? Math.sin(t * 12) * 0.003 : 0));
+}
+
+function poner(n) {
+  estado = n; tEstado = 0; silla.visible = n === 'sentado';
+  if (n === 'reposo' || n === 'sentado') estadoBase = n;
 }
 const pop = document.getElementById('pop');
-let nivel = 1, finBaile = null;
+let nivel = 1;
 document.querySelector('.btns').addEventListener('click', e => {
   const b = e.target.closest('button[data-anim]');
-  if (!b || !mixer) return;
+  if (!b) return;
   const a = b.dataset.anim;
-  if (a === 'giro') { giraSolo = !giraSolo; b.setAttribute('aria-pressed', String(giraSolo)); return; }
+  if (a === 'look') { abrirLook(); return; }
+  clearTimeout(finFestejo);
   if (a === 'nivel') {
     nivel++; pop.querySelector('b').textContent = 'NIVEL ' + nivel;
     pop.classList.add('on'); setTimeout(() => pop.classList.remove('on'), 2200);
     if (navigator.vibrate) navigator.vibrate(40);
-    const volverA = actual === acciones.sentado ? 'sentado' : 'reposo';
-    poner('baile', 0.25);
-    clearTimeout(finBaile); finBaile = setTimeout(() => poner(volverA, 0.5), 3000);
+    poner('festejo'); finFestejo = setTimeout(() => poner(estadoBase), 2600);
     return;
   }
+  if (a === 'saludo') { poner('saludo'); finFestejo = setTimeout(() => poner(estadoBase), 2400); return; }
   document.querySelectorAll('button[data-anim="reposo"], button[data-anim="sentado"]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-  clearTimeout(finBaile);
   poner(a);
 });
 
+// ---------- Hoja de look ----------
+const hoja = document.getElementById('hoja'), scrim = document.getElementById('scrim'), opciones = document.getElementById('opciones');
+function pintarOpciones() {
+  opciones.innerHTML = Object.keys(OPC).map(k => `<div class="fila"><span>${NOMBRES[k]}</span><div class="chips">${OPC[k].map(v =>
+    k === 'cabeza' ? `<button class="chip txt" data-k="${k}" data-v="${v}" aria-pressed="${look[k] === v}">${TXT_CABEZA[v]}</button>`
+      : `<button class="chip" data-k="${k}" data-v="${v}" aria-pressed="${look[k] === v}" aria-label="${NOMBRES[k]} ${v}" style="background:${v}"></button>`).join('')}</div></div>`).join('');
+}
+function abrirLook() { pintarOpciones(); hoja.classList.add('on'); scrim.classList.add('on'); }
+function cerrarLook() { hoja.classList.remove('on'); scrim.classList.remove('on'); }
+document.getElementById('cerrar').addEventListener('click', cerrarLook);
+scrim.addEventListener('click', cerrarLook);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarLook(); });
+opciones.addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]'); if (!b) return;
+  look[b.dataset.k] = b.dataset.v; aplicarLook();
+  try { localStorage.setItem(LOOK_KEY, JSON.stringify(look)); } catch (er) { /* si no se puede guardar, igual se ve el cambio */ }
+  opciones.querySelectorAll(`button[data-k="${b.dataset.k}"]`).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+});
+
 // Girar con el dedo.
-let arrastre = null, rotY = -0.35, velY = 0;
+let arrastre = null, rotY = 0.35, velY = 0;
 canvas.addEventListener('pointerdown', e => { arrastre = { x: e.clientX }; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', e => { if (!arrastre) return; const dx = e.clientX - arrastre.x; arrastre.x = e.clientX; rotY += dx * 0.012; velY = dx * 0.012; });
 canvas.addEventListener('pointerup', () => { arrastre = null; });
@@ -234,26 +400,33 @@ function ajustar() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  // Encuadre: cuerpo completo arriba del panel de botones.
   const vertical = w / h < 1;
   camera.fov = vertical ? 30 : 24;
-  camera.position.set(0, 1.1, vertical ? 5.4 : 5.2);
-  camera.lookAt(0, vertical ? 0.62 : 0.9, 0);
+  camera.position.set(0, 1.0, vertical ? 4.6 : 4.4);
+  camera.lookAt(0, vertical ? 0.5 : 0.78, 0);
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', ajustar); ajustar();
 
 const reloj = new THREE.Clock();
-let frames = 0, acum = 0;
+let frames = 0, acum = 0, t = 0;
+diag.dataset.carga = ((performance.now() - t0) / 1000).toFixed(1);
 renderer.setAnimationLoop(() => {
   const dt = Math.min(reloj.getDelta(), 0.1);
-  if (mixer) mixer.update(dt);
-  if (!arrastre) { if (giraSolo) rotY += dt * 0.6; else { rotY += velY; velY *= 0.92; } }
+  t += dt; tEstado += dt;
+  const meta = POSES[estado](estado === 'festejo' || estado === 'saludo' ? tEstado : t);
+  const k = 1 - Math.exp(-dt * (estado === 'festejo' ? 16 : 9));
+  for (const n of POSE_KEYS) pose[n] += (meta[n] - pose[n]) * k;
+  aplicarPose(pose);
+  expresion(dt, t);
+  if (!arrastre) { rotY += velY; velY *= 0.92; }
   raiz.rotation.y = rotY;
+  const alto = Math.max(0, pose.y - ALTO_CADERA);
+  sombra.scale.setScalar(0.9 - alto * 1.5);
   aro.material.opacity = 0.4 + 0.15 * Math.sin(performance.now() / 600);
   renderer.render(scene, camera);
   frames++; acum += dt;
-  if (acum >= 1) { diag.textContent = `${Math.round(frames / acum)} FPS${diag.dataset.carga ? ' · cargó en ' + diag.dataset.carga + ' s' : ''}`; frames = 0; acum = 0; }
+  if (acum >= 1) { diag.textContent = `${Math.round(frames / acum)} FPS · listo en ${diag.dataset.carga} s`; frames = 0; acum = 0; }
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) reloj.getDelta(); });
 </script>
