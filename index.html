@@ -261,6 +261,34 @@ html.con-sesion.en-inicio main { padding-bottom: 0; }
 .cierre-list span { display: flex; flex-direction: column; min-width: 0; }
 .cierre-list b { font-weight: 600; overflow-wrap: anywhere; }
 .cierre-list small { color: var(--muted); font-size: 12px; }
+/* Hábitos y registro rápido */
+button.mstat { width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.mstat .sd.link { color: var(--glass-ink); text-decoration: underline; text-underline-offset: 2px; }
+.hab-hoy { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.hab-check { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); font-weight: 600; font-size: 16px; text-align: left; color: var(--ink); }
+.hab-check i { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); color: transparent; }
+.hab-check i svg { width: 15px; height: 15px; }
+.hab-check.on i { background: var(--ok); border-color: var(--ok); color: var(--on-ok); }
+.hab-check.on span { color: var(--muted); }
+.hab-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.hab-edit { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 54px; padding: 6px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); text-align: left; color: var(--ink); }
+.hab-edit span:first-child { display: flex; flex-direction: column; min-width: 0; }
+.hab-edit b { font-weight: 600; overflow-wrap: anywhere; }
+.hab-edit small { color: var(--muted); font-size: 12px; }
+.reg-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); }
+.reg-card p { margin: 0; font-size: 14px; }
+.stepper { display: flex; align-items: center; gap: 10px; }
+.stepper .btn { width: 52px; min-height: 48px; font-size: 22px; padding: 0; }
+.stepper output { flex: 1; text-align: center; font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; }
+.chips.escala { flex-wrap: nowrap; }
+.chips.escala .chip { flex: 1; min-width: 0; padding: 6px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 56px; }
+.chips.escala .chip b { font-size: 17px; }
+.chips.escala .chip small { font-size: 10px; font-weight: 500; line-height: 1.1; text-align: center; }
+.chips.dias .chip { width: 44px; padding: 0; }
+.pm-link.solo { margin-top: 4px; }
+.dias-reg { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.dias-reg li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.dias-reg li span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
 .cierre-nota { margin: 4px 0 0; font-style: italic; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .libre { margin: 0; font-size: 13px; color: var(--muted); padding: 2px 0 4px; }
 
@@ -685,6 +713,14 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   <div class="sheet-in" id="cierre-body"></div>
 </section>
 
+<section class="sheet" id="sheet-registro" role="dialog" aria-modal="true" aria-labelledby="reg-h" hidden>
+  <div class="sheet-in" id="reg-body"></div>
+</section>
+
+<section class="sheet" id="sheet-habitos" role="dialog" aria-modal="true" aria-labelledby="hab-h" hidden>
+  <div class="sheet-in" id="hab-body"></div>
+</section>
+
 <section class="sheet" id="sheet-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-msg" hidden>
   <div class="sheet-in">
     <div class="grab"></div>
@@ -712,7 +748,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
      CONFIGURACIÓN DEL JUEGO: ajusta aquí los valores después de probarlos
      ===================================================================== */
   const GAME = {
-    version: '0.2.1',
+    version: '0.2.2',
     xpPorPrioridad: { baja: 10, media: 20, alta: 35 },
     // XP para pasar del nivel N al N+1 = nivelBase + nivelIncremento × (N − 1)
     nivelBase: 100,
@@ -722,7 +758,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   };
   const TZ = 'America/Tijuana';
   const STORAGE_KEY = 'lifeTheGame.datos';
-  const SCHEMA_VERSION = 4; // v2: estado «cancelada», horaFin, estado del avatar y su registro · v3: cierres del día y plantilla · v4: sesiones
+  const SCHEMA_VERSION = 5; // v2: estado «cancelada», horaFin, estado del avatar y su registro · v3: cierres del día y plantilla · v4: sesiones · v5: hábitos, marcas y registro del día
 
   // Estados del avatar: solo cambian la escena y se registran con hora. Nunca dan XP.
   const ESTADOS = [
@@ -757,6 +793,11 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   const SES_IDS = TIPOS_SES.map(t => t.id);
   const MAX_SESIONES = 3000;
   const HORAS_OLVIDO = 4; // al terminar una sesión más larga, primero pregunta si se te olvidó detenerla
+
+  // Hábitos y registro rápido del día. No dan XP ni rachas: solo te muestran cómo vas.
+  const DIAS_SEM = ['L', 'M', 'M', 'J', 'V', 'S', 'D']; // 0 = lunes
+  const NIVELES_1A5 = { energia: ['Muy baja', 'Baja', 'Normal', 'Buena', 'A tope'], animo: ['Muy mal', 'Mal', 'Normal', 'Bien', 'Muy bien'] };
+  const MAX_HABITOS = 30, MAX_MARCAS = 20000, MAX_REGISTROS = 800;
 
   const CATEGORIAS = [
     { id: 'personal', nombre: 'Personal' },
@@ -812,7 +853,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
 
   /* ===== Datos y persistencia ===== */
   function estadoVacio() {
-    return { app: 'LIFE THE GAME', schemaVersion: SCHEMA_VERSION, creado: isoAhora(), actualizado: isoAhora(), items: [], registroEstados: [], cierres: [], sesiones: [], ajustes: { tema: 'auto', nombre: 'Tete', ultimoRespaldo: null, avisoMin: 15, estadoAvatar: { id: 'chill', desde: null } } };
+    return { app: 'LIFE THE GAME', schemaVersion: SCHEMA_VERSION, creado: isoAhora(), actualizado: isoAhora(), items: [], registroEstados: [], cierres: [], sesiones: [], habitos: [], marcas: [], registros: [], ajustes: { tema: 'auto', nombre: 'Tete', ultimoRespaldo: null, avisoMin: 15, estadoAvatar: { id: 'chill', desde: null } } };
   }
   function normalizarItem(it) {
     const esMision = it.esMision !== false;
@@ -875,6 +916,31 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       .slice(-MAX_SESIONES);
     const abiertas = sesiones.filter(s => !s.fin);
     for (const s of abiertas.slice(0, -1)) s.fin = abiertas[abiertas.length - 1].inicio;
+    // v4 → v5: no había hábitos, marcas ni registro del día; se crean vacíos.
+    const hIds = new Set();
+    const habitos = (Array.isArray(d.habitos) ? d.habitos : [])
+      .filter(h => h && String(h.nombre || '').trim())
+      .map(h => {
+        let id = String(h.id || uid()); if (hIds.has(id)) id = uid(); hIds.add(id);
+        const dias = [...new Set((Array.isArray(h.dias) ? h.dias : []).map(Number).filter(x => Number.isInteger(x) && x >= 0 && x <= 6))].sort();
+        return { id, nombre: String(h.nombre).trim().slice(0, 40), dias: dias.length ? dias : [0, 1, 2, 3, 4, 5, 6], activo: h.activo !== false, creadoEn: okISO(h.creadoEn) ? h.creadoEn : isoAhora() };
+      })
+      .slice(0, MAX_HABITOS);
+    const vistosM = new Set();
+    const marcas = (Array.isArray(d.marcas) ? d.marcas : [])
+      .filter(m => m && hIds.has(String(m.habitoId)) && reFecha.test(m.fecha))
+      .map(m => ({ habitoId: String(m.habitoId), fecha: m.fecha }))
+      .filter(m => { const k = m.habitoId + '|' + m.fecha; if (vistosM.has(k)) return false; vistosM.add(k); return true; })
+      .slice(-MAX_MARCAS);
+    const n15 = x => { const n = Math.round(Number(x)); return n >= 1 && n <= 5 ? n : null; };
+    const nSue = x => { if (x === null || x === undefined || x === '') return null; const n = Math.round(Number(x) * 2) / 2; return n >= 0 && n <= 16 ? n : null; };
+    const vistosR = new Set();
+    const registros = (Array.isArray(d.registros) ? d.registros : [])
+      .filter(r => r && reFecha.test(r.fecha))
+      .map(r => ({ fecha: r.fecha, sueno: nSue(r.sueno), energia: n15(r.energia), animo: n15(r.animo), actualizadoEn: okISO(r.actualizadoEn) ? r.actualizadoEn : isoAhora() }))
+      .filter(r => (r.sueno !== null || r.energia !== null || r.animo !== null) && !vistosR.has(r.fecha) && vistosR.add(r.fecha))
+      .sort((a, b) => a.fecha < b.fecha ? -1 : 1)
+      .slice(-MAX_REGISTROS);
     return {
       app: 'LIFE THE GAME', schemaVersion: SCHEMA_VERSION,
       creado: d.creado || isoAhora(), actualizado: d.actualizado || isoAhora(),
@@ -882,6 +948,9 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       registroEstados,
       cierres,
       sesiones,
+      habitos,
+      marcas,
+      registros,
       ajustes: {
         tema: ['auto', 'claro', 'oscuro'].includes(aj.tema) ? aj.tema : 'auto',
         nombre: (String(aj.nombre || 'Tete').trim().slice(0, 30)) || 'Tete',
@@ -1227,7 +1296,14 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
         ${sesionActiva() ? '' : '<button class="ses-btn" data-act="ses-nueva">▶ Iniciar sesión</button>'}
         <div class="mstat"><span class="l">Hoy <b>${hechas.length}/${total}</b></span><span class="t"><i style="width:${pct(hechas.length, total)}%"></i></span>${total ? '' : '<span class="sd">Sin misiones</span>'}</div>
         <div class="mstat"><span class="l">Semana <b>${semHechas}/${semana.length}</b></span><span class="t"><i style="width:${pct(semHechas, semana.length)}%"></i></span>${semana.length ? '' : '<span class="sd">Sin misiones</span>'}</div>
-        <div class="mstat"><span class="l">Energía</span><span class="sd">Sin datos · llega con Hábitos</span></div>
+        ${(() => {
+          const r = regDe(hoy), hs = habitosDelDia(hoy), hh = hs.filter(h => marcado(h.id, hoy)).length;
+          const en = r && r.energia !== null
+            ? `<button class="mstat" data-act="registro" aria-label="Energía ${r.energia} de 5. Cambiar registro"><span class="l">Energía <b>${r.energia}/5</b></span><span class="t"><i style="width:${r.energia * 20}%"></i></span></button>`
+            : `<button class="mstat" data-act="registro"><span class="l">Energía</span><span class="sd link">${r ? 'Falta tu energía' : 'Registrar cómo amaneciste'}</span></button>`;
+          const ha = hs.length ? `<button class="mstat" data-act="ver-habitos" aria-label="Hábitos de hoy ${hh} de ${hs.length}"><span class="l">Hábitos <b>${hh}/${hs.length}</b></span><span class="t"><i style="width:${pct(hh, hs.length)}%"></i></span></button>` : '';
+          return en + ha;
+        })()}
       </div>
       <p class="escena-nota">Escena provisional · avatar 3D en camino</p>
       <div class="panel-mis" role="region" aria-label="Misiones de hoy">
@@ -1336,6 +1412,16 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       if (atr.length) cuerpo += `<div class="sec" id="sec-atrasadas"><div class="sec-head"><h2>Atrasadas</h2><span class="count">${atr.length}</span></div><p class="hint">Tócala para completarla, cancelarla o cambiarla de día.</p><ul class="list">${atr.map(i => fila(i, { conFecha: true, aHoy: true })).join('')}</ul></div>`;
       if (items.length && !pend.length) cuerpo += `<p class="estado-nota">Día completado. ${items.length === 1 ? 'Hiciste tu misión de hoy.' : `Hiciste tus ${items.length} misiones de hoy.`}</p>`;
       cuerpo += `<div class="sec"><div class="sec-head"><h2>Pendientes de hoy</h2><span class="count">${pend.length}</span></div>${pend.length ? `<ul class="list">${pend.map(i => fila(i)).join('')}</ul>` : `<div class="empty-state"><span>${items.length ? 'Sin pendientes.' : 'No tienes misiones para hoy.'}</span></div>`}</div>`;
+      {
+        const hs = habitosDelDia(hoy), hh = hs.filter(h => marcado(h.id, hoy)).length, r = regDe(hoy);
+        cuerpo += `<div class="sec" id="sec-habitos"><div class="sec-head"><h2>Hábitos de hoy</h2><span class="count">${hs.length ? `${hh}/${hs.length}` : ''}</span></div>
+          ${hs.length ? listaHabitosHoy() : `<div class="empty-state"><span>${datos.habitos.some(h => h.activo) ? 'Hoy no te toca ningún hábito.' : 'Agrega hábitos como tomar agua, leer o estirarte.'}</span></div>`}
+          <div class="btns" style="margin-top:8px"><button class="btn" data-act="habitos">${datos.habitos.length ? 'Administrar hábitos' : '+ Agregar hábito'}</button></div>
+        </div>
+        <div class="sec"><div class="sec-head"><h2>Registro de hoy</h2></div>
+          <div class="reg-card"><p>${r ? esc(resumenRegistro(r)) : 'Sueño, energía y ánimo · 10 segundos'}</p><button class="btn${r ? '' : ' primary'}" data-act="registro">${r ? 'Editar' : 'Registrar'}</button></div>
+        </div>`;
+      }
       if (hechas.length) cuerpo += `<div class="sec"><div class="sec-head"><h2>Hechas hoy</h2><span class="count">${hechas.length}</span></div><ul class="list">${hechas.map(i => fila(i)).join('')}</ul></div>`;
       if (canceladas.length) cuerpo += `<div class="sec"><div class="sec-head"><h2>Canceladas hoy</h2><span class="count">${canceladas.length}</span></div><ul class="list">${canceladas.map(i => fila(i)).join('')}</ul></div>`;
       const cerrado = datos.cierres.some(c => c.fecha === hoy);
@@ -1412,6 +1498,28 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
           ${Object.keys(tot).length ? `<div class="bars">${TIPOS_SES.map(t => `<div class="bar-row" style="--c:${t.c};grid-template-columns:86px 1fr 74px"><span>${t.nombre}</span><span class="t"><i style="width:${((tot[t.id] || 0) / maxS * 100).toFixed(0)}%"></i></span><b>${tot[t.id] ? duracion(tot[t.id]) : '—'}</b></div>`).join('')}</div>` : '<div class="empty-state"><span>Sin sesiones esta semana. Inicia una desde Inicio.</span></div>'}
           ${ult.length ? `<ul class="list hist">${ult.map(s => { const a = isoATJ(s.inicio), z = s.fin ? isoATJ(s.fin) : null; return `<li><button class="dia-btn" style="min-height:44px;flex:1;text-transform:none;letter-spacing:0;color:var(--ink);font-family:var(--f-body)" data-act="ses-ver" data-ses="${esc(s.id)}">${tipoSes(s.tipo).nombre} · ${esc(etiquetaDia(a.fecha))} ${a.hora}–${z ? z.hora : 'en curso'}${s.corregida ? ' · corregida' : ''}</button><span>${duracion(msSesion(s))}</span></li>`; }).join('')}</ul>` : ''}
         </div>`;
+      })()}
+      ${(() => {
+        const act = datos.habitos.filter(h => h.activo);
+        const filasH = act.map(h => { const c = cuentaHab(h, desde7, hoy); return `<div class="bar-row" style="--c:var(--ok);grid-template-columns:minmax(0,1fr) 90px 44px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(h.nombre)}</span><span class="t"><i style="width:${c.toca ? (c.hechos / c.toca * 100).toFixed(0) : 0}%"></i></span><b>${c.hechos}/${c.toca}</b></div>`; }).join('');
+        const dias = []; for (let i = 0; i < 7; i++) dias.push(sumarDias(hoy, -i));
+        const regs = dias.map(k => ({ k, r: regDe(k) })).filter(x => x.r);
+        const prom = (campo) => { const v = regs.map(x => x.r[campo]).filter(x => x !== null); return v.length ? (v.reduce((s, x) => s + x, 0) / v.length) : null; };
+        const pe = prom('energia'), pa = prom('animo'), ps = prom('sueno');
+        return `<div class="sec"><div class="sec-head"><h2>Hábitos · últimos 7 días</h2><span class="count">${act.length}</span></div>
+            ${act.length ? `<div class="bars">${filasH}</div>` : '<div class="empty-state"><span>Sin hábitos activos. Agrégalos en Misiones → Hoy.</span></div>'}
+            <div class="btns" style="margin-top:8px"><button class="btn" data-act="habitos">Administrar hábitos</button></div>
+          </div>
+          <div class="sec"><div class="sec-head"><h2>Sueño, energía y ánimo</h2><span class="count">7 días</span></div>
+            ${regs.length ? `<div class="stats">
+                <div class="stat"><b>${ps === null ? '—' : ps.toFixed(1)}</b><span>Horas de sueño</span></div>
+                <div class="stat"><b>${pe === null ? '—' : pe.toFixed(1)}</b><span>Energía /5</span></div>
+                <div class="stat"><b>${pa === null ? '—' : pa.toFixed(1)}</b><span>Ánimo /5</span></div>
+              </div>
+              <ul class="dias-reg">${regs.map(x => `<li><span class="cap">${esc(etiquetaDia(x.k))}</span><span>${esc(resumenRegistro(x.r))}</span></li>`).join('')}</ul>
+              <p class="hint">Promedios de los días que registraste (${regs.length} de 7).</p>`
+            : '<div class="empty-state"><span>Registra cómo amaneciste desde Inicio o Misiones.</span></div>'}
+          </div>`;
       })()}
       <div class="sec"><div class="sec-head"><h2>Cierres del día</h2><span class="count">${datos.cierres.length}</span></div>
         ${datos.cierres.length ? `<ul class="list hist">${[...datos.cierres].sort((a, b) => a.fecha < b.fecha ? 1 : -1).slice(0, 7).map(c => `<li style="flex-direction:column;gap:0"><span style="display:flex;justify-content:space-between;gap:10px"><span class="cap">${esc(etiquetaDia(c.fecha))}</span><span style="color:var(--muted);font-variant-numeric:tabular-nums">${c.hechas} hecha${c.hechas === 1 ? '' : 's'} · +${c.xp} XP${c.movidas ? ` · ${c.movidas} a mañana` : ''}</span></span>${c.nota ? `<p class="cierre-nota">${esc(c.nota)}</p>` : ''}</li>`).join('')}</ul>` : '<div class="empty-state"><span>En la noche, cierra tu día desde Misiones o Inicio.</span></div>'}
@@ -1576,7 +1684,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
 
   /* ===== Hojas ===== */
   function abrirHoja(id) { document.getElementById(id).hidden = false; document.getElementById('scrim').hidden = false; ajustarTeclado(); }
-  function hojasAbiertas() { return ['sheet-det', 'sheet-form', 'sheet-confirm', 'sheet-estado', 'sheet-cierre', 'sheet-sesion'].filter(id => !document.getElementById(id).hidden); }
+  function hojasAbiertas() { return ['sheet-det', 'sheet-form', 'sheet-confirm', 'sheet-estado', 'sheet-cierre', 'sheet-sesion', 'sheet-registro', 'sheet-habitos'].filter(id => !document.getElementById(id).hidden); }
   function abrirEstado() {
     const actual = datos.ajustes.estadoAvatar.id;
     document.getElementById('est-ops').innerHTML = ESTADOS.map(e => `<button class="est-op" data-act="set-estado" data-estado="${e.id}" style="--c:${e.c}" aria-pressed="${e.id === actual}"><i></i>${e.nombre}</button>`).join('');
@@ -1644,6 +1752,10 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     const t = tiempoEstadosDia(hoy);
     const previo = datos.cierres.find(c => c.fecha === hoy);
     const maxT = t ? Math.max(...Object.values(t)) : 1;
+    // Si la hoja ya estaba abierta (marcaste un hábito o el registro), conserva lo que llevabas escrito y marcado.
+    const abierta = !document.getElementById('sheet-cierre').hidden && document.getElementById('cierre-nota');
+    const notaViva = abierta ? document.getElementById('cierre-nota').value : null;
+    const desmarcadas = abierta ? new Set([...document.querySelectorAll('input[name="cierre-mover"]:not(:checked)')].map(i => i.value)) : new Set();
     document.getElementById('cierre-body').innerHTML = `
       <div class="grab"></div>
       <div class="sheet-head"><h3 id="cierre-h">Cierre del día</h3><button type="button" class="ghost" data-act="cerrar-cierre">Cerrar</button></div>
@@ -1654,7 +1766,13 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
         <div class="stat"><b>${cancel}</b><span>Canceladas</span></div>
       </div>
       <div class="sec"><div class="sec-head"><h2>Quedó pendiente</h2><span class="count">${pend.length}</span></div>
-        ${pend.length ? `<p class="hint">Las marcadas se pasan a mañana. Desmarca las que quieras dejar donde están.</p><ul class="cierre-list">${pend.map(i => `<li><label><input type="checkbox" name="cierre-mover" value="${esc(i.id)}" checked><span><b>${esc(i.titulo)}</b><small>${i.fecha < hoy ? 'Atrasada · ' + esc(etiquetaDia(i.fecha)) : 'Hoy'}${i.hora ? ' · ' + rangoHora(i) : ''}</small></span></label></li>`).join('')}</ul>` : '<p class="estado-nota">Nada pendiente. Día limpio.</p>'}
+        ${pend.length ? `<p class="hint">Las marcadas se pasan a mañana. Desmarca las que quieras dejar donde están.</p><ul class="cierre-list">${pend.map(i => `<li><label><input type="checkbox" name="cierre-mover" value="${esc(i.id)}"${desmarcadas.has(i.id) ? '' : ' checked'}><span><b>${esc(i.titulo)}</b><small>${i.fecha < hoy ? 'Atrasada · ' + esc(etiquetaDia(i.fecha)) : 'Hoy'}${i.hora ? ' · ' + rangoHora(i) : ''}</small></span></label></li>`).join('')}</ul>` : '<p class="estado-nota">Nada pendiente. Día limpio.</p>'}
+      </div>
+      <div class="sec"><div class="sec-head"><h2>Hábitos de hoy</h2><span class="count">${(() => { const hs = habitosDelDia(hoy); return hs.length ? `${hs.filter(h => marcado(h.id, hoy)).length}/${hs.length}` : ''; })()}</span></div>
+        ${habitosDelDia(hoy).length ? listaHabitosHoy() : '<p class="hint">Hoy no te tocaba ningún hábito.</p>'}
+      </div>
+      <div class="sec"><div class="sec-head"><h2>Registro de hoy</h2></div>
+        <div class="reg-card"><p>${regDe(hoy) ? esc(resumenRegistro(regDe(hoy))) : 'Sin registro de sueño, energía y ánimo.'}</p><button type="button" class="btn" data-act="registro">${regDe(hoy) ? 'Editar' : 'Registrar'}</button></div>
       </div>
       <div class="sec"><div class="sec-head"><h2>Sesiones de hoy</h2></div>
         ${(() => { const [a, z] = limitesDia(hoy); const tt = totalesSesiones(a, z); const ks = TIPOS_SES.filter(x => tt[x.id]); return ks.length ? `<p class="hint" style="color:var(--ink)">${ks.map(x => `<strong>${x.nombre}</strong> ${duracion(tt[x.id])}`).join(' · ')}</p>` : '<p class="hint">Sin sesiones hoy.</p>'; })()}
@@ -1662,10 +1780,11 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       <div class="sec"><div class="sec-head"><h2>Tu tiempo hoy</h2></div>
         ${t ? `<div class="bars">${ESTADOS.filter(e => t[e.id]).map(e => `<div class="bar-row" style="--c:${e.c};grid-template-columns:96px 1fr 74px"><span>${e.nombre}</span><span class="t"><i style="width:${(t[e.id] / maxT * 100).toFixed(0)}%"></i></span><b>${duracion(t[e.id])}</b></div>`).join('')}</div><p class="hint">Sale de los cambios de estado que marcaste en Inicio.</p>` : '<p class="hint">Sin datos: hoy no marcaste estados en Inicio.</p>'}
       </div>
-      <div class="field"><label class="lbl" for="cierre-nota">¿Cómo te fue? (opcional)</label><textarea id="cierre-nota" class="notas" maxlength="1000" placeholder="Lo que salió bien, lo que se atoró…">${esc(previo ? previo.nota : '')}</textarea></div>
+      <div class="field"><label class="lbl" for="cierre-nota">¿Cómo te fue? (opcional)</label><textarea id="cierre-nota" class="notas" maxlength="1000" placeholder="Lo que salió bien, lo que se atoró…">${esc(notaViva !== null ? notaViva : previo ? previo.nota : '')}</textarea></div>
       <div class="sheet-actions"><button class="btn primary grande" data-act="cierre-guardar" style="flex:1">Cerrar el día</button></div>`;
+    const sc = document.getElementById('sheet-cierre').scrollTop;
     abrirHoja('sheet-cierre');
-    document.getElementById('sheet-cierre').scrollTop = 0;
+    document.getElementById('sheet-cierre').scrollTop = abierta ? sc : 0;
   }
   function guardarCierre() {
     const hoy = ahora().fecha, man = sumarDias(hoy, 1), t = isoAhora();
@@ -1684,6 +1803,183 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     cerrarHoja('sheet-cierre');
     render();
     toast(`Día cerrado${movidas ? ` · ${movidas} a mañana` : ''}`, null);
+  }
+
+  /* ===== Hábitos y registro rápido ===== */
+  function diaSem(k) { return (aUTC(k).getUTCDay() + 6) % 7; }
+  function regDe(fecha) { return datos.registros.find(r => r.fecha === fecha) || null; }
+  function buscarHab(id) { return datos.habitos.find(h => h.id === id); }
+  function habitosDelDia(fecha) { const d = diaSem(fecha); return datos.habitos.filter(h => h.activo && h.dias.includes(d)); }
+  function marcado(hid, fecha) { return datos.marcas.some(m => m.habitoId === hid && m.fecha === fecha); }
+  function toggleHabito(hid, fecha) {
+    const h = buscarHab(hid);
+    if (!h) return;
+    const i = datos.marcas.findIndex(m => m.habitoId === hid && m.fecha === fecha);
+    if (i >= 0) datos.marcas.splice(i, 1);
+    else { datos.marcas.push({ habitoId: hid, fecha }); if (datos.marcas.length > MAX_MARCAS) datos.marcas = datos.marcas.slice(-MAX_MARCAS); }
+    guardar(); render();
+    if (!document.getElementById('sheet-cierre').hidden) abrirCierre();
+  }
+  // Cuántas veces tocaba el hábito y cuántas lo hiciste entre dos fechas (incluidas).
+  function cuentaHab(h, desde, hasta) {
+    let toca = 0, hechos = 0;
+    const alta = isoATJ(h.creadoEn).fecha;
+    for (let k = desde; k <= hasta; k = sumarDias(k, 1)) {
+      if (!h.dias.includes(diaSem(k))) continue;
+      const m = marcado(h.id, k);
+      if (k >= alta || m) toca++;
+      if (m) hechos++;
+    }
+    return { toca, hechos };
+  }
+  function textoDias(dias) {
+    if (dias.length === 7) return 'Diario';
+    if (dias.join() === '0,1,2,3,4') return 'Lun a vie';
+    if (dias.join() === '5,6') return 'Fines de semana';
+    return dias.map(x => ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'][x]).join(', ');
+  }
+  function textoSueno(h) { return h === null ? '—' : `${String(h).replace('.5', '½')} h`; }
+  function resumenRegistro(r) {
+    if (!r) return '';
+    const p = [];
+    if (r.sueno !== null) p.push(`Sueño ${textoSueno(r.sueno)}`);
+    if (r.energia !== null) p.push(`Energía ${r.energia}/5`);
+    if (r.animo !== null) p.push(`Ánimo ${r.animo}/5`);
+    return p.join(' · ');
+  }
+
+  // Registro rápido del día: sueño de anoche, energía y ánimo (de 1 a 5).
+  function abrirRegistro() {
+    const r = regDe(ahora().fecha);
+    S.reg = { sueno: r ? r.sueno : null, energia: r ? r.energia : null, animo: r ? r.animo : null, existe: !!r };
+    pintarRegistro();
+    abrirHoja('sheet-registro');
+    document.getElementById('sheet-registro').scrollTop = 0;
+  }
+  function pintarRegistro() {
+    const g = S.reg;
+    const escala = campo => `<div class="chips escala" role="group" aria-label="${campo === 'energia' ? 'Energía' : 'Ánimo'}">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="chip" data-act="reg-set" data-campo="${campo}" data-n="${n}" aria-pressed="${g[campo] === n}"><b>${n}</b><small>${NIVELES_1A5[campo][n - 1]}</small></button>`).join('')}</div>`;
+    document.getElementById('reg-body').innerHTML = `
+      <div class="grab"></div>
+      <div class="sheet-head"><h3 id="reg-h">¿Cómo amaneciste?</h3><button type="button" class="ghost" data-act="cerrar-registro">Cerrar</button></div>
+      <p class="eyebrow cap">${fechaLarga(ahora().fecha)} · solo se guarda en este teléfono</p>
+      <div class="field"><span class="lbl">Horas que dormiste anoche</span>
+        <div class="stepper">
+          <button type="button" class="btn" data-act="reg-sueno" data-d="-0.5" aria-label="Media hora menos">−</button>
+          <output id="reg-sueno" aria-live="polite">${g.sueno === null ? 'Sin dato' : textoSueno(g.sueno)}</output>
+          <button type="button" class="btn" data-act="reg-sueno" data-d="0.5" aria-label="Media hora más">+</button>
+        </div>
+        ${g.sueno === null ? '' : '<button type="button" class="pm-link solo" data-act="reg-sueno-quitar">Quitar horas</button>'}
+      </div>
+      <div class="field"><span class="lbl">Energía</span>${escala('energia')}</div>
+      <div class="field"><span class="lbl">Ánimo</span>${escala('animo')}</div>
+      <p class="form-err" id="reg-err" hidden></p>
+      <div class="sheet-actions">
+        ${g.existe ? '<button type="button" class="btn" data-act="reg-borrar">Borrar</button>' : ''}
+        <button type="button" class="btn primary grande" data-act="reg-guardar" style="flex:1">Guardar</button>
+      </div>`;
+  }
+  function guardarRegistro() {
+    const g = S.reg, hoy = ahora().fecha;
+    if (g.sueno === null && g.energia === null && g.animo === null) {
+      const e = document.getElementById('reg-err'); e.textContent = 'Marca al menos un dato.'; e.hidden = false; return;
+    }
+    datos.registros = datos.registros.filter(r => r.fecha !== hoy);
+    datos.registros.push({ fecha: hoy, sueno: g.sueno, energia: g.energia, animo: g.animo, actualizadoEn: isoAhora() });
+    if (datos.registros.length > MAX_REGISTROS) datos.registros = datos.registros.slice(-MAX_REGISTROS);
+    guardar(); cerrarHoja('sheet-registro'); render();
+    if (!document.getElementById('sheet-cierre').hidden) abrirCierre();
+    toast('Registro de hoy guardado', null);
+  }
+  async function borrarRegistro() {
+    if (!await confirmar('¿Borrar el registro de hoy?', 'Se quitan el sueño, la energía y el ánimo de hoy.', 'Borrar')) return;
+    const hoy = ahora().fecha;
+    datos.registros = datos.registros.filter(r => r.fecha !== hoy);
+    guardar(); cerrarHoja('sheet-registro'); render();
+    if (!document.getElementById('sheet-cierre').hidden) abrirCierre();
+    toast('Registro borrado', null);
+  }
+
+  // Hoja de hábitos: lista para administrar y formulario para crear o editar.
+  function abrirHabitos(modo, id) {
+    S.hab = { modo: modo || 'lista', id: id || null };
+    if (S.hab.modo === 'form') {
+      const h = id ? buscarHab(id) : null;
+      S.hab.nombre = h ? h.nombre : '';
+      S.hab.dias = h ? [...h.dias] : [0, 1, 2, 3, 4, 5, 6];
+    }
+    pintarHabitos();
+    abrirHoja('sheet-habitos');
+    document.getElementById('sheet-habitos').scrollTop = 0;
+  }
+  function pintarHabitos() {
+    const g = S.hab, hoy = ahora().fecha, lunes = lunesDe(hoy);
+    const body = document.getElementById('hab-body');
+    if (g.modo === 'form') {
+      const h = g.id ? buscarHab(g.id) : null;
+      body.innerHTML = `
+        <div class="grab"></div>
+        <div class="sheet-head"><h3 id="hab-h">${h ? 'Editar hábito' : 'Nuevo hábito'}</h3><button type="button" class="ghost" data-act="hab-lista">Volver</button></div>
+        <div class="field"><label class="lbl" for="hab-nombre">Nombre</label><input id="hab-nombre" class="txt-input" maxlength="40" value="${esc(g.nombre)}" placeholder="Ej. Tomar 2 litros de agua" autocomplete="off" enterkeyhint="done"></div>
+        <div class="field"><span class="lbl">Qué días</span>
+          <div class="chips dias" role="group" aria-label="Días">${DIAS_SEM.map((d, i) => `<button type="button" class="chip" data-act="hab-dia" data-d="${i}" aria-pressed="${g.dias.includes(i)}" aria-label="${['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'][i]}">${d}</button>`).join('')}</div>
+          <div class="chips" style="margin-top:6px"><button type="button" class="chip" data-act="hab-dias" data-v="todos">Diario</button><button type="button" class="chip" data-act="hab-dias" data-v="lv">Lun a vie</button></div>
+        </div>
+        <p class="form-err" id="hab-err" hidden></p>
+        <div class="sheet-actions">
+          ${h ? `<button type="button" class="btn" data-act="hab-archivar">${h.activo ? 'Pausar' : 'Reactivar'}</button><button type="button" class="btn danger" data-act="hab-eliminar">Eliminar</button>` : ''}
+          <button type="button" class="btn primary grande" data-act="hab-guardar" style="flex:1">Guardar</button>
+        </div>`;
+      return;
+    }
+    const fila = h => { const c = cuentaHab(h, lunes, hoy); return `<li><button class="hab-edit" data-act="hab-editar" data-hab="${esc(h.id)}"><span><b>${esc(h.nombre)}</b><small>${textoDias(h.dias)}${h.activo ? ` · esta semana ${c.hechos}/${c.toca}` : ' · en pausa'}</small></span><span aria-hidden="true">›</span></button></li>`; };
+    const act = datos.habitos.filter(h => h.activo), pau = datos.habitos.filter(h => !h.activo);
+    body.innerHTML = `
+      <div class="grab"></div>
+      <div class="sheet-head"><h3 id="hab-h">Mis hábitos</h3><button type="button" class="ghost" data-act="cerrar-habitos">Cerrar</button></div>
+      <p class="hint">Se marcan en Misiones → Hoy. No dan XP ni rachas: solo te enseñan cómo vas.</p>
+      ${act.length ? `<ul class="hab-lista">${act.map(fila).join('')}</ul>` : '<div class="empty-state"><span>Todavía no tienes hábitos.</span></div>'}
+      ${pau.length ? `<div class="sec-head" style="margin-top:14px"><h2>En pausa</h2><span class="count">${pau.length}</span></div><ul class="hab-lista">${pau.map(fila).join('')}</ul>` : ''}
+      <div class="sheet-actions"><button type="button" class="btn primary grande" data-act="hab-nuevo" style="flex:1" ${datos.habitos.length >= MAX_HABITOS ? 'disabled' : ''}>+ Nuevo hábito</button></div>`;
+  }
+  function guardarHabito() {
+    const g = S.hab;
+    const nombre = (document.getElementById('hab-nombre').value || '').trim().slice(0, 40);
+    const err = document.getElementById('hab-err');
+    if (!nombre) { err.textContent = 'Ponle nombre al hábito.'; err.hidden = false; document.getElementById('hab-nombre').focus(); return; }
+    if (!g.dias.length) { err.textContent = 'Elige al menos un día.'; err.hidden = false; return; }
+    const dias = [...g.dias].sort();
+    const h = g.id ? buscarHab(g.id) : null;
+    if (h) { h.nombre = nombre; h.dias = dias; }
+    else {
+      if (datos.habitos.length >= MAX_HABITOS) return;
+      datos.habitos.push({ id: uid(), nombre, dias, activo: true, creadoEn: isoAhora() });
+    }
+    guardar(); render();
+    abrirHabitos('lista');
+    toast(h ? 'Hábito actualizado' : 'Hábito agregado', null);
+  }
+  function pausarHabito() {
+    const h = buscarHab(S.hab.id); if (!h) return;
+    h.activo = !h.activo;
+    guardar(); render(); abrirHabitos('lista');
+    toast(h.activo ? 'Hábito reactivado' : 'Hábito en pausa · tus marcas se quedan', null);
+  }
+  async function eliminarHabito() {
+    const h = buscarHab(S.hab.id); if (!h) return;
+    const n = datos.marcas.filter(m => m.habitoId === h.id).length;
+    if (!await confirmar(`¿Eliminar «${h.nombre}»?`, n ? `Se borra${n === 1 ? ' también su marca' : `n también sus ${n} marcas`}. Si solo quieres dejarlo un tiempo, usa «Pausar».` : 'No tiene marcas.', 'Eliminar')) return;
+    datos.habitos = datos.habitos.filter(x => x.id !== h.id);
+    datos.marcas = datos.marcas.filter(m => m.habitoId !== h.id);
+    guardar(); render(); abrirHabitos('lista');
+    toast('Hábito eliminado', null);
+  }
+  // Bloque «Hábitos de hoy» (Misiones y cierre del día).
+  function listaHabitosHoy() {
+    const hoy = ahora().fecha;
+    const hs = habitosDelDia(hoy);
+    if (!hs.length) return '';
+    return `<ul class="hab-hoy">${hs.map(h => { const m = marcado(h.id, hoy); return `<li><button class="hab-check${m ? ' on' : ''}" data-act="hab-toggle" data-hab="${esc(h.id)}" aria-pressed="${m}"><i>${SVG_CHECK}</i><span>${esc(h.nombre)}</span></button></li>`; }).join('')}</ul>`;
   }
 
   /* Detalle */
@@ -2036,6 +2332,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       case 'a-hoy': moverA(id, ahora().fecha); break;
       case 'mtab': S.mtab = b.dataset.tab; render(); break;
       case 'ver-atrasadas': S.mtab = 'hoy'; ir('misiones'); break;
+      case 'ver-habitos': S.mtab = 'hoy'; ir('misiones'); setTimeout(() => { const s = document.getElementById('sec-habitos'); if (s) s.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60); break;
       case 'aview': S.aview = b.dataset.v; render(); break;
       case 'a-nav': {
         const delta = Number(b.dataset.delta);
@@ -2090,6 +2387,24 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       case 'cierre': abrirCierre(); break;
       case 'cerrar-cierre': cerrarHoja('sheet-cierre'); break;
       case 'cierre-guardar': guardarCierre(); break;
+      case 'registro': abrirRegistro(); break;
+      case 'cerrar-registro': cerrarHoja('sheet-registro'); break;
+      case 'reg-set': { const c = b.dataset.campo, n = Number(b.dataset.n); S.reg[c] = S.reg[c] === n ? null : n; pintarRegistro(); break; }
+      case 'reg-sueno': { const v = S.reg.sueno === null ? 7 : Math.min(16, Math.max(0, S.reg.sueno + Number(b.dataset.d))); S.reg.sueno = v; pintarRegistro(); break; }
+      case 'reg-sueno-quitar': S.reg.sueno = null; pintarRegistro(); break;
+      case 'reg-guardar': guardarRegistro(); break;
+      case 'reg-borrar': borrarRegistro(); break;
+      case 'habitos': abrirHabitos('lista'); break;
+      case 'cerrar-habitos': cerrarHoja('sheet-habitos'); break;
+      case 'hab-lista': abrirHabitos('lista'); break;
+      case 'hab-nuevo': abrirHabitos('form'); setTimeout(() => { const i = document.getElementById('hab-nombre'); if (i) i.focus(); }, 50); break;
+      case 'hab-editar': abrirHabitos('form', b.dataset.hab); break;
+      case 'hab-dia': { S.hab.nombre = document.getElementById('hab-nombre').value; const d = Number(b.dataset.d); S.hab.dias = S.hab.dias.includes(d) ? S.hab.dias.filter(x => x !== d) : [...S.hab.dias, d]; pintarHabitos(); break; }
+      case 'hab-dias': S.hab.nombre = document.getElementById('hab-nombre').value; S.hab.dias = b.dataset.v === 'lv' ? [0, 1, 2, 3, 4] : [0, 1, 2, 3, 4, 5, 6]; pintarHabitos(); break;
+      case 'hab-guardar': guardarHabito(); break;
+      case 'hab-archivar': pausarHabito(); break;
+      case 'hab-eliminar': eliminarHabito(); break;
+      case 'hab-toggle': toggleHabito(b.dataset.hab, ahora().fecha); break;
       case 'lester': toast('Lester llega cuando integremos la voz. Este botón no usa el micrófono todavía.', null); break;
       case 'guardar-nombre': { const v = (document.getElementById('p-nombre').value || '').trim().slice(0, 30); if (v) { datos.ajustes.nombre = v; guardar(); render(); toast('Nombre guardado', null); } break; }
       case 'tema': datos.ajustes.tema = b.dataset.tema; guardar(); render(); break;
@@ -2106,6 +2421,8 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     if (!document.getElementById('sheet-confirm').hidden) { document.getElementById('confirm-no').click(); return; }
     if (!document.getElementById('sheet-form').hidden) { cerrarForm(); return; }
     if (!document.getElementById('sheet-estado').hidden) { cerrarHoja('sheet-estado'); return; }
+    if (!document.getElementById('sheet-registro').hidden) { cerrarHoja('sheet-registro'); return; }
+    if (!document.getElementById('sheet-habitos').hidden) { cerrarHoja('sheet-habitos'); return; }
     if (!document.getElementById('sheet-cierre').hidden) { cerrarHoja('sheet-cierre'); return; }
     if (!document.getElementById('sheet-sesion').hidden) { cerrarHoja('sheet-sesion'); return; }
     cerrarHoja('sheet-det');
@@ -2114,6 +2431,8 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     if (e.key !== 'Escape') return;
     if (!document.getElementById('sheet-confirm').hidden) document.getElementById('confirm-no').click();
     else if (!document.getElementById('sheet-estado').hidden) cerrarHoja('sheet-estado');
+    else if (!document.getElementById('sheet-registro').hidden) cerrarHoja('sheet-registro');
+    else if (!document.getElementById('sheet-habitos').hidden) cerrarHoja('sheet-habitos');
     else if (!document.getElementById('sheet-cierre').hidden) cerrarHoja('sheet-cierre');
     else if (!document.getElementById('sheet-sesion').hidden) cerrarHoja('sheet-sesion');
     else if (!document.getElementById('sheet-form').hidden) cerrarForm();
