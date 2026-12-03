@@ -1,0 +1,21 @@
+// LIFE THE GAME: modo sin conexión. Solo guarda los archivos de la app, nunca tus datos (esos viven en el navegador).
+// Cambia VERSION cada vez que publiques una versión nueva para que el teléfono la descargue.
+const VERSION = 'life-v0.1.2';
+const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+// Red primero (para recibir cambios) y, si no hay conexión, la copia guardada.
+self.addEventListener('fetch', e => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  e.respondWith(
+    fetch(e.request)
+      .then(r => { const copia = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copia)); return r; })
+      .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html')))
+  );
+});
