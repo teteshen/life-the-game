@@ -238,6 +238,23 @@ h2 { font-size: 14px; font-weight: 600; letter-spacing: .1em; text-transform: up
 .row.cancelada .check .box { border-style: dashed; }
 .dia-btn { border: 0; background: transparent; padding: 6px 0; min-height: 40px; font-family: var(--f-display); font-size: 14px; font-weight: 600; letter-spacing: .06em; color: var(--muted); text-align: left; }
 .dia-btn.hoy { color: var(--accent-fg); }
+.ses-pill {
+  position: fixed; z-index: 30; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(var(--tab-h) + 12px + env(safe-area-inset-bottom, 0px));
+  display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 12px; border-radius: 999px;
+  background: #16161a; color: #f2f2f4; border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
+}
+.ses-pill .sp-main { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0; border: 0; background: transparent; color: inherit; }
+.ses-pill i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); animation: parpadeo 2s ease-in-out infinite; }
+.ses-pill small { font-size: 12px; color: #b4b4bd; font-weight: 600; }
+.ses-pill b { font-family: var(--f-display); font-size: 17px; font-variant-numeric: tabular-nums; }
+.ses-pill .sp-fin { min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 700; }
+.ses-pill.olvido { border-color: #d1a160; }
+.ses-pill.olvido .sp-fin { background: #8a5a1a; }
+html.con-sesion .sig-chip { bottom: 66px; }
+html.con-sesion .escena-nota { bottom: 124px; }
+html.con-sesion main { padding-bottom: 64px; }
+html.con-sesion.en-inicio main { padding-bottom: 0; }
+.ses-btn { min-height: 40px; padding: 0 10px; border: 1px solid rgba(214, 103, 108, .5); border-radius: 10px; background: rgba(134, 25, 31, .4); color: #fff; font-weight: 700; font-size: 12px; text-align: left; }
 .cierre-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .cierre-list label { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); }
 .cierre-list input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; margin: 0; }
@@ -660,6 +677,10 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   </div>
 </section>
 
+<section class="sheet" id="sheet-sesion" role="dialog" aria-modal="true" aria-labelledby="ses-h" hidden>
+  <div class="sheet-in" id="ses-body"></div>
+</section>
+
 <section class="sheet" id="sheet-cierre" role="dialog" aria-modal="true" aria-labelledby="cierre-h" hidden>
   <div class="sheet-in" id="cierre-body"></div>
 </section>
@@ -676,6 +697,11 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   </div>
 </section>
 
+<div class="ses-pill" id="ses-pill" hidden>
+  <button type="button" class="sp-main" data-act="ses-ver" aria-label="Ver sesión en curso"><i></i><small id="sp-nombre">Chamba</small><b id="sp-t">0:00:00</b></button>
+  <button type="button" class="sp-fin" data-act="ses-terminar-pill">Terminar</button>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toast-txt"></span><button type="button" id="toast-btn" hidden>Deshacer</button></div>
 
 <script>
@@ -686,7 +712,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
      CONFIGURACIÓN DEL JUEGO: ajusta aquí los valores después de probarlos
      ===================================================================== */
   const GAME = {
-    version: '0.2.0',
+    version: '0.2.1',
     xpPorPrioridad: { baja: 10, media: 20, alta: 35 },
     // XP para pasar del nivel N al N+1 = nivelBase + nivelIncremento × (N − 1)
     nivelBase: 100,
@@ -696,7 +722,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   };
   const TZ = 'America/Tijuana';
   const STORAGE_KEY = 'lifeTheGame.datos';
-  const SCHEMA_VERSION = 3; // v2: estado «cancelada», horaFin, estado del avatar y su registro · v3: cierres del día y plantilla
+  const SCHEMA_VERSION = 4; // v2: estado «cancelada», horaFin, estado del avatar y su registro · v3: cierres del día y plantilla · v4: sesiones
 
   // Estados del avatar: solo cambian la escena y se registran con hora. Nunca dan XP.
   const ESTADOS = [
@@ -721,6 +747,16 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   ];
   const PLANT_IDS = PLANTILLAS.map(p => p.id);
   const MAX_CIERRES = 400;
+
+  // Sesiones con cronómetro: al iniciar, el estado del avatar cambia solo. No dan XP.
+  const TIPOS_SES = [
+    { id: 'chamba', nombre: 'Chamba', c: '#d8575d', estado: 'chambeando' },
+    { id: 'ejercicio', nombre: 'Ejercicio', c: '#6fbf8f', estado: 'ejercicio' },
+    { id: 'descanso', nombre: 'Descanso', c: '#8d9ce0', estado: 'descanso' }
+  ];
+  const SES_IDS = TIPOS_SES.map(t => t.id);
+  const MAX_SESIONES = 3000;
+  const HORAS_OLVIDO = 4; // al terminar una sesión más larga, primero pregunta si se te olvidó detenerla
 
   const CATEGORIAS = [
     { id: 'personal', nombre: 'Personal' },
@@ -776,7 +812,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
 
   /* ===== Datos y persistencia ===== */
   function estadoVacio() {
-    return { app: 'LIFE THE GAME', schemaVersion: SCHEMA_VERSION, creado: isoAhora(), actualizado: isoAhora(), items: [], registroEstados: [], cierres: [], ajustes: { tema: 'auto', nombre: 'Tete', ultimoRespaldo: null, avisoMin: 15, estadoAvatar: { id: 'chill', desde: null } } };
+    return { app: 'LIFE THE GAME', schemaVersion: SCHEMA_VERSION, creado: isoAhora(), actualizado: isoAhora(), items: [], registroEstados: [], cierres: [], sesiones: [], ajustes: { tema: 'auto', nombre: 'Tete', ultimoRespaldo: null, avisoMin: 15, estadoAvatar: { id: 'chill', desde: null } } };
   }
   function normalizarItem(it) {
     const esMision = it.esMision !== false;
@@ -830,12 +866,22 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       .filter(c => c && reFecha.test(c.fecha))
       .map(c => ({ fecha: c.fecha, cerradoEn: typeof c.cerradoEn === 'string' ? c.cerradoEn : isoAhora(), hechas: num(c.hechas), xp: num(c.xp), movidas: num(c.movidas), quedaron: num(c.quedaron), nota: String(c.nota || '').slice(0, 1000) }))
       .slice(-MAX_CIERRES);
+    // v3 → v4: no había sesiones; se crea la lista vacía. Solo puede quedar una sesión abierta (la más reciente).
+    const okISO = x => typeof x === 'string' && !isNaN(Date.parse(x));
+    const sesiones = (Array.isArray(d.sesiones) ? d.sesiones : [])
+      .filter(s => s && SES_IDS.includes(s.tipo) && okISO(s.inicio) && (s.fin == null || (okISO(s.fin) && Date.parse(s.fin) >= Date.parse(s.inicio))))
+      .map(s => ({ id: String(s.id || uid()), tipo: s.tipo, inicio: s.inicio, fin: s.fin || null, misionId: s.misionId ? String(s.misionId) : null, corregida: !!s.corregida }))
+      .sort((a, b) => a.inicio < b.inicio ? -1 : 1)
+      .slice(-MAX_SESIONES);
+    const abiertas = sesiones.filter(s => !s.fin);
+    for (const s of abiertas.slice(0, -1)) s.fin = abiertas[abiertas.length - 1].inicio;
     return {
       app: 'LIFE THE GAME', schemaVersion: SCHEMA_VERSION,
       creado: d.creado || isoAhora(), actualizado: d.actualizado || isoAhora(),
       items,
       registroEstados,
       cierres,
+      sesiones,
       ajustes: {
         tema: ['auto', 'claro', 'oscuro'].includes(aj.tema) ? aj.tema : 'auto',
         nombre: (String(aj.nombre || 'Tete').trim().slice(0, 30)) || 'Tete',
@@ -880,12 +926,16 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     it.xpOtorgado = GAME.xpPorPrioridad[it.prioridad] || 0;
     it.completadaEn = isoAhora();
     it.actualizadoEn = isoAhora();
+    // Si había una sesión corriendo para esta misión, se termina con ella (una sola acción).
+    const ses = sesionActiva();
+    const cerroSes = !!(ses && ses.misionId === id);
+    if (cerroSes) { ses.fin = isoAhora(); ponerEstado('chill'); }
     guardar();
     render();
     popXP('+' + it.xpOtorgado + ' XP', origen);
     const despues = nivelDe(xpTotal()).nivel;
     if (despues > antes) celebrarNivel(despues);
-    toast(`Misión hecha · +${it.xpOtorgado} XP`, () => deshacer(id));
+    toast(`Misión hecha · +${it.xpOtorgado} XP${cerroSes ? ` · sesión de ${duracion(msSesion(ses))}` : ''}`, () => deshacer(id));
   }
   function deshacer(id) {
     const it = buscar(id);
@@ -936,6 +986,159 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   function horaDeISO(iso) { const p = partesTJ(new Date(iso)); return `${String(Number(p.hour) % 24).padStart(2, '0')}:${p.minute}`; }
   function rangoHora(it) { return it.hora ? (it.horaFin ? `${it.hora}–${it.horaFin}` : it.hora) : null; }
 
+  /* ===== Sesiones con cronómetro ===== */
+  function tipoSes(id) { return TIPOS_SES.find(t => t.id === id) || TIPOS_SES[0]; }
+  function sesionActiva() { return datos.sesiones.find(s => !s.fin) || null; }
+  function buscarSes(id) { return datos.sesiones.find(s => s.id === id); }
+  // Cambia el estado del avatar sin avisos (lo usan las sesiones).
+  function ponerEstado(id) {
+    if (!EST_IDS.includes(id) || datos.ajustes.estadoAvatar.id === id) return;
+    const desde = isoAhora();
+    datos.ajustes.estadoAvatar = { id, desde };
+    datos.registroEstados.push({ id, desde });
+    if (datos.registroEstados.length > MAX_REGISTRO_ESTADOS) datos.registroEstados = datos.registroEstados.slice(-MAX_REGISTRO_ESTADOS);
+  }
+  function reloj(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60;
+    return `${h}:${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+  }
+  function msSesion(s) { return (s.fin ? Date.parse(s.fin) : Date.now()) - Date.parse(s.inicio); }
+  function iniciarSesion(tipo, misionId) {
+    if (!SES_IDS.includes(tipo)) return;
+    if (sesionActiva()) { toast('Ya tienes una sesión en curso. Termínala primero.', null); return; }
+    const s = { id: uid(), tipo, inicio: isoAhora(), fin: null, misionId: misionId || null, corregida: false };
+    datos.sesiones.push(s);
+    if (datos.sesiones.length > MAX_SESIONES) datos.sesiones = datos.sesiones.slice(-MAX_SESIONES);
+    ponerEstado(tipoSes(tipo).estado);
+    guardar();
+    cerrarHoja('sheet-sesion'); cerrarHoja('sheet-det');
+    render();
+    toast(`Sesión de ${tipoSes(tipo).nombre.toLowerCase()} en marcha`, () => { datos.sesiones = datos.sesiones.filter(x => x.id !== s.id); guardar(); render(); toast('Sesión quitada', null); });
+  }
+  function terminarSesion(id, forzar) {
+    const s = buscarSes(id);
+    if (!s || s.fin) return;
+    const dur = msSesion(s);
+    if (dur > HORAS_OLVIDO * 3600000 && !forzar) { abrirSesion(id, 'corregir'); return; }
+    s.fin = isoAhora();
+    ponerEstado('chill');
+    guardar();
+    cerrarHoja('sheet-sesion');
+    render();
+    toast(`Sesión terminada · ${duracion(dur)}`, () => abrirSesion(id, 'corregir'), 'Corregir');
+  }
+  function isoATJ(iso) { const p = partesTJ(new Date(iso)); return { fecha: `${p.year}-${p.month}-${p.day}`, hora: `${String(Number(p.hour) % 24).padStart(2, '0')}:${p.minute}` }; }
+  // Suma por tipo el tiempo de sesiones que cae entre dos instantes (ms).
+  function totalesSesiones(desde, hasta) {
+    const r = {};
+    for (const s of datos.sesiones) {
+      const a = Math.max(Date.parse(s.inicio), desde), b = Math.min(s.fin ? Date.parse(s.fin) : Date.now(), hasta);
+      if (b > a) r[s.tipo] = (r[s.tipo] || 0) + (b - a);
+    }
+    return r;
+  }
+  function limitesDia(fecha) { return [utcDeTJ(fecha, '00:00').getTime(), utcDeTJ(sumarDias(fecha, 1), '00:00').getTime()]; }
+  function abrirSesion(id, modo) { S.sesId = id || null; S.sesModo = modo; pintarSesion(); abrirHoja('sheet-sesion'); document.getElementById('sheet-sesion').scrollTop = 0; }
+  function pintarSesion() {
+    const cuerpo = document.getElementById('ses-body');
+    const cab = (t) => `<div class="grab"></div><div class="sheet-head"><h3 id="ses-h">${t}</h3><button type="button" class="ghost" data-act="cerrar-sesion">Cerrar</button></div>`;
+    if (S.sesModo === 'nueva') {
+      cuerpo.innerHTML = cab('Iniciar sesión') + `
+        <div class="est-ops">${TIPOS_SES.map(t => `<button class="est-op" data-act="ses-iniciar" data-tipo="${t.id}" style="--c:${t.c}"><i></i>${t.nombre}</button>`).join('')}</div>
+        <p class="hint">El cronómetro sigue aunque cierres la app: se guarda la hora en que empezaste. Tu estado cambia solo y vuelve a Chill al terminar. No da XP.</p>`;
+      return;
+    }
+    const s = buscarSes(S.sesId);
+    if (!s) { cerrarHoja('sheet-sesion'); return; }
+    const t = tipoSes(s.tipo);
+    const mis = s.misionId ? buscar(s.misionId) : null;
+    const ini = isoATJ(s.inicio), fin = s.fin ? isoATJ(s.fin) : null;
+    if (S.sesModo === 'corregir') {
+      const finVal = fin || isoATJ(isoAhora());
+      const largo = !s.fin && msSesion(s) > HORAS_OLVIDO * 3600000;
+      cuerpo.innerHTML = cab(`Corregir ${t.nombre.toLowerCase()}`) + `
+        ${largo ? `<p class="form-err">Lleva ${duracion(msSesion(s))} corriendo. ¿Se te olvidó detenerla? Pon la hora en que de verdad terminaste.</p>` : ''}
+        <div class="field"><span class="lbl">Empezó</span><div class="chips"><input type="date" id="ses-fi" class="chip-input" value="${ini.fecha}" aria-label="Fecha de inicio"><input type="time" id="ses-hi" class="chip-input" value="${ini.hora}" aria-label="Hora de inicio"></div></div>
+        <div class="field"><span class="lbl">${s.fin ? 'Terminó' : 'Terminó (déjalo así si sigue en curso)'}</span><div class="chips"><input type="date" id="ses-ff" class="chip-input" value="${s.fin || largo ? finVal.fecha : ''}" aria-label="Fecha de fin"><input type="time" id="ses-hf" class="chip-input" value="${s.fin || largo ? finVal.hora : ''}" aria-label="Hora de fin"></div></div>
+        <p class="form-err" id="ses-err" hidden></p>
+        <div class="sheet-actions"><button class="btn primary grande" data-act="ses-guardar" style="flex:1">Guardar</button></div>
+        <div class="sheet-actions"><button class="btn danger" data-act="ses-eliminar" style="flex:1">Eliminar sesión</button></div>`;
+      return;
+    }
+    cuerpo.innerHTML = cab(t.nombre) + `
+      <div class="det-meta"><span class="det-hora" id="ses-dur">${reloj(msSesion(s))}</span><span>${s.fin ? 'terminada' : 'en curso'}</span></div>
+      <p class="hint cap">${etiquetaDia(ini.fecha) === 'Hoy' ? 'Hoy' : esc(etiquetaDia(ini.fecha))} · empezó a las ${ini.hora}${fin ? ` · terminó ${fin.fecha !== ini.fecha ? esc(etiquetaDia(fin.fecha)).toLowerCase() + ' ' : ''}a las ${fin.hora}` : ''}${s.corregida ? ' · corregida' : ''}</p>
+      ${mis ? `<p class="hint">Misión: <strong>${esc(mis.titulo)}</strong></p>` : ''}
+      ${!s.fin ? `<div class="sheet-actions"><button class="btn primary grande" data-act="ses-terminar" style="flex:1">Terminar</button></div>` : ''}
+      <div class="sheet-actions"><button class="btn" data-act="ses-corregir" style="flex:1">Corregir horas</button><button class="btn danger" data-act="ses-eliminar">Eliminar</button></div>`;
+  }
+  function guardarCorreccion() {
+    const s = buscarSes(S.sesId);
+    if (!s) return;
+    const err = document.getElementById('ses-err');
+    const mal = m => { err.textContent = m; err.hidden = false; };
+    const fi = document.getElementById('ses-fi').value, hi = document.getElementById('ses-hi').value.slice(0, 5);
+    const ff = document.getElementById('ses-ff').value, hf = document.getElementById('ses-hf').value.slice(0, 5);
+    if (!reFecha.test(fi) || !reHora.test(hi)) return mal('Pon la fecha y hora en que empezó.');
+    const ini = utcDeTJ(fi, hi).getTime();
+    let fin = null;
+    if (ff || hf) {
+      if (!reFecha.test(ff) || !reHora.test(hf)) return mal('Pon la fecha y la hora de fin completas, o déjalas vacías si sigue en curso.');
+      fin = utcDeTJ(ff, hf).getTime();
+    } else if (s.fin) return mal('Esta sesión ya terminó: pon la hora de fin.');
+    const ahoraMs = Date.now();
+    if (ini > ahoraMs + 60000) return mal('El inicio no puede ser en el futuro.');
+    if (fin !== null && fin > ahoraMs + 60000) return mal('El fin no puede ser en el futuro.');
+    if (fin !== null && fin <= ini) return mal('El fin tiene que ser después del inicio.');
+    if ((fin || ahoraMs) - ini > 24 * 3600000) return mal('Una sesión no puede durar más de 24 horas.');
+    const otra = datos.sesiones.find(x => x !== s && Date.parse(x.inicio) < (fin || ahoraMs) && (x.fin ? Date.parse(x.fin) : ahoraMs) > ini);
+    if (otra) return mal(`Se encima con otra sesión de ${tipoSes(otra.tipo).nombre.toLowerCase()}. Ajusta las horas.`);
+    const seCierra = !s.fin && fin !== null;
+    s.inicio = new Date(ini).toISOString();
+    s.fin = fin !== null ? new Date(fin).toISOString() : null;
+    s.corregida = true;
+    if (seCierra) ponerEstado('chill');
+    guardar();
+    cerrarHoja('sheet-sesion');
+    render();
+    toast(`Sesión corregida · ${duracion(msSesion(s))}`, null);
+  }
+  async function eliminarSesion() {
+    const s = buscarSes(S.sesId);
+    if (!s) return;
+    const ok = await confirmar(`¿Eliminar esta sesión de ${tipoSes(s.tipo).nombre.toLowerCase()}?`, `Duraba ${duracion(msSesion(s))}. Se resta de tus totales.`, 'Eliminar');
+    if (!ok) return;
+    const activa = !s.fin;
+    datos.sesiones = datos.sesiones.filter(x => x !== s);
+    if (activa) ponerEstado('chill');
+    guardar();
+    cerrarHoja('sheet-sesion');
+    render();
+    toast('Sesión eliminada', null);
+  }
+  function renderSesionPill() {
+    const s = sesionActiva();
+    const el = document.getElementById('ses-pill');
+    document.documentElement.classList.toggle('con-sesion', !!s);
+    if (!s) { el.hidden = true; return; }
+    const t = tipoSes(s.tipo);
+    el.hidden = false;
+    el.style.setProperty('--c', t.c);
+    el.classList.toggle('olvido', msSesion(s) > HORAS_OLVIDO * 3600000);
+    document.getElementById('sp-nombre').textContent = t.nombre;
+    document.getElementById('sp-t').textContent = reloj(msSesion(s));
+    el.querySelector('.sp-main').dataset.ses = s.id;
+    el.querySelector('.sp-fin').dataset.ses = s.id;
+  }
+  setInterval(() => {
+    const s = sesionActiva();
+    if (!s) return;
+    document.getElementById('sp-t').textContent = reloj(msSesion(s));
+    const d = document.getElementById('ses-dur');
+    if (d && S.sesId === s.id && !document.getElementById('sheet-sesion').hidden) d.textContent = reloj(msSesion(s));
+  }, 1000);
+
   function moverA(id, fecha) {
     const it = buscar(id);
     if (!it || !reFecha.test(fecha)) return;
@@ -947,7 +1150,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   }
 
   /* ===== Estado de la interfaz ===== */
-  const S = { vista: 'inicio', mes: ahora().fecha.slice(0, 7), dia: ahora().fecha, editId: null, detId: null, mtab: 'hoy', aview: 'mes', fechaHoy: ahora().fecha };
+  const S = { vista: 'inicio', mes: ahora().fecha.slice(0, 7), dia: ahora().fecha, editId: null, detId: null, mtab: 'hoy', aview: 'mes', fechaHoy: ahora().fecha, sesId: null, sesModo: null };
 
   function ordenar(a, b) {
     if (!a.hora && b.hora) return -1;
@@ -1021,6 +1224,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     document.getElementById('v-inicio').innerHTML = `
       <div class="panel-yo" role="region" aria-label="Estado y avance">
         <button class="estado-btn" data-act="estado" style="--c:${est.c}" aria-label="Estado: ${est.nombre}. Cambiar"><small>Estado</small><b><i></i>${est.nombre}</b>${desde ? `<small>desde ${horaDeISO(desde)}</small>` : ''}</button>
+        ${sesionActiva() ? '' : '<button class="ses-btn" data-act="ses-nueva">▶ Iniciar sesión</button>'}
         <div class="mstat"><span class="l">Hoy <b>${hechas.length}/${total}</b></span><span class="t"><i style="width:${pct(hechas.length, total)}%"></i></span>${total ? '' : '<span class="sd">Sin misiones</span>'}</div>
         <div class="mstat"><span class="l">Semana <b>${semHechas}/${semana.length}</b></span><span class="t"><i style="width:${pct(semHechas, semana.length)}%"></i></span>${semana.length ? '' : '<span class="sd">Sin misiones</span>'}</div>
         <div class="mstat"><span class="l">Energía</span><span class="sd">Sin datos · llega con Hábitos</span></div>
@@ -1199,6 +1403,16 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       <div class="sec"><div class="sec-head"><h2>Historial</h2></div>
         ${hist.length ? `<ul class="list hist">${hist.map(i => `<li><span>${esc(i.titulo)}</span><span>${etiquetaDia(i.fecha)} · +${i.xpOtorgado}</span></li>`).join('')}</ul>` : '<div class="empty-state"><span>Cuando completes misiones, aquí verás tu historial.</span></div>'}
       </div>
+      ${(() => {
+        const [ini] = limitesDia(lunes), [fin] = limitesDia(sumarDias(lunes, 7));
+        const tot = totalesSesiones(ini, fin);
+        const maxS = Math.max(1, ...Object.values(tot));
+        const ult = [...datos.sesiones].sort((a, b) => a.inicio < b.inicio ? 1 : -1).slice(0, 10);
+        return `<div class="sec"><div class="sec-head"><h2>Sesiones esta semana</h2><span class="count">lun–dom</span></div>
+          ${Object.keys(tot).length ? `<div class="bars">${TIPOS_SES.map(t => `<div class="bar-row" style="--c:${t.c};grid-template-columns:86px 1fr 74px"><span>${t.nombre}</span><span class="t"><i style="width:${((tot[t.id] || 0) / maxS * 100).toFixed(0)}%"></i></span><b>${tot[t.id] ? duracion(tot[t.id]) : '—'}</b></div>`).join('')}</div>` : '<div class="empty-state"><span>Sin sesiones esta semana. Inicia una desde Inicio.</span></div>'}
+          ${ult.length ? `<ul class="list hist">${ult.map(s => { const a = isoATJ(s.inicio), z = s.fin ? isoATJ(s.fin) : null; return `<li><button class="dia-btn" style="min-height:44px;flex:1;text-transform:none;letter-spacing:0;color:var(--ink);font-family:var(--f-body)" data-act="ses-ver" data-ses="${esc(s.id)}">${tipoSes(s.tipo).nombre} · ${esc(etiquetaDia(a.fecha))} ${a.hora}–${z ? z.hora : 'en curso'}${s.corregida ? ' · corregida' : ''}</button><span>${duracion(msSesion(s))}</span></li>`; }).join('')}</ul>` : ''}
+        </div>`;
+      })()}
       <div class="sec"><div class="sec-head"><h2>Cierres del día</h2><span class="count">${datos.cierres.length}</span></div>
         ${datos.cierres.length ? `<ul class="list hist">${[...datos.cierres].sort((a, b) => a.fecha < b.fecha ? 1 : -1).slice(0, 7).map(c => `<li style="flex-direction:column;gap:0"><span style="display:flex;justify-content:space-between;gap:10px"><span class="cap">${esc(etiquetaDia(c.fecha))}</span><span style="color:var(--muted);font-variant-numeric:tabular-nums">${c.hechas} hecha${c.hechas === 1 ? '' : 's'} · +${c.xp} XP${c.movidas ? ` · ${c.movidas} a mañana` : ''}</span></span>${c.nota ? `<p class="cierre-nota">${esc(c.nota)}</p>` : ''}</li>`).join('')}</ul>` : '<div class="empty-state"><span>En la noche, cierra tu día desde Misiones o Inicio.</span></div>'}
       </div>
@@ -1291,6 +1505,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     document.documentElement.classList.toggle('en-inicio', enInicio);
     document.getElementById('escena').hidden = !enInicio;
     renderHud();
+    renderSesionPill();
     for (const v of VISTAS) document.getElementById('v-' + v).hidden = v !== S.vista;
     document.querySelectorAll('.tab').forEach(b => { if (b.dataset.vista === S.vista) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     if (enInicio) renderInicio();
@@ -1319,10 +1534,11 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
 
   /* ===== Toast, XP y nivel ===== */
   let toastTimer = null, toastAccion = null;
-  function toast(msg, accion) {
+  function toast(msg, accion, etiqueta) {
     const el = document.getElementById('toast');
     document.getElementById('toast-txt').textContent = msg;
     const b = document.getElementById('toast-btn');
+    b.textContent = etiqueta || 'Deshacer';
     toastAccion = accion || null;
     b.hidden = !accion;
     el.hidden = false;
@@ -1360,7 +1576,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
 
   /* ===== Hojas ===== */
   function abrirHoja(id) { document.getElementById(id).hidden = false; document.getElementById('scrim').hidden = false; ajustarTeclado(); }
-  function hojasAbiertas() { return ['sheet-det', 'sheet-form', 'sheet-confirm', 'sheet-estado', 'sheet-cierre'].filter(id => !document.getElementById(id).hidden); }
+  function hojasAbiertas() { return ['sheet-det', 'sheet-form', 'sheet-confirm', 'sheet-estado', 'sheet-cierre', 'sheet-sesion'].filter(id => !document.getElementById(id).hidden); }
   function abrirEstado() {
     const actual = datos.ajustes.estadoAvatar.id;
     document.getElementById('est-ops').innerHTML = ESTADOS.map(e => `<button class="est-op" data-act="set-estado" data-estado="${e.id}" style="--c:${e.c}" aria-pressed="${e.id === actual}"><i></i>${e.nombre}</button>`).join('');
@@ -1440,6 +1656,9 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       <div class="sec"><div class="sec-head"><h2>Quedó pendiente</h2><span class="count">${pend.length}</span></div>
         ${pend.length ? `<p class="hint">Las marcadas se pasan a mañana. Desmarca las que quieras dejar donde están.</p><ul class="cierre-list">${pend.map(i => `<li><label><input type="checkbox" name="cierre-mover" value="${esc(i.id)}" checked><span><b>${esc(i.titulo)}</b><small>${i.fecha < hoy ? 'Atrasada · ' + esc(etiquetaDia(i.fecha)) : 'Hoy'}${i.hora ? ' · ' + rangoHora(i) : ''}</small></span></label></li>`).join('')}</ul>` : '<p class="estado-nota">Nada pendiente. Día limpio.</p>'}
       </div>
+      <div class="sec"><div class="sec-head"><h2>Sesiones de hoy</h2></div>
+        ${(() => { const [a, z] = limitesDia(hoy); const tt = totalesSesiones(a, z); const ks = TIPOS_SES.filter(x => tt[x.id]); return ks.length ? `<p class="hint" style="color:var(--ink)">${ks.map(x => `<strong>${x.nombre}</strong> ${duracion(tt[x.id])}`).join(' · ')}</p>` : '<p class="hint">Sin sesiones hoy.</p>'; })()}
+      </div>
       <div class="sec"><div class="sec-head"><h2>Tu tiempo hoy</h2></div>
         ${t ? `<div class="bars">${ESTADOS.filter(e => t[e.id]).map(e => `<div class="bar-row" style="--c:${e.c};grid-template-columns:96px 1fr 74px"><span>${e.nombre}</span><span class="t"><i style="width:${(t[e.id] / maxT * 100).toFixed(0)}%"></i></span><b>${duracion(t[e.id])}</b></div>`).join('')}</div><p class="hint">Sale de los cambios de estado que marcaste en Inicio.</p>` : '<p class="hint">Sin datos: hoy no marcaste estados en Inicio.</p>'}
       </div>
@@ -1494,6 +1713,14 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       ${it.notas ? `<p class="det-notas">${esc(it.notas)}</p>` : ''}
       ${it.demo ? '<p class="hint">Registro de ejemplo (ficticio).</p>' : ''}
       <div class="sheet-actions">${principal}</div>
+      ${(() => {
+        if (!pendM) return '';
+        const act = sesionActiva();
+        if (act && act.misionId === it.id) return `<div class="sheet-actions"><button class="btn" data-act="ses-ver" data-ses="${esc(act.id)}" style="flex:1">Sesión en curso · ver o terminar</button></div>`;
+        if (act) return '';
+        const tp = it.categoria === 'salud' ? 'ejercicio' : 'chamba';
+        return `<div class="sheet-actions"><button class="btn" data-act="det-sesion" data-tipo="${tp}" style="flex:1">▶ Iniciar sesión de ${tipoSes(tp).nombre.toLowerCase()} para esta misión</button></div>`;
+      })()}
       ${pendM ? `<div class="sheet-actions"><button class="btn" data-act="det-cal" style="flex:1">Recordatorio en Calendario · ${it.hora ? (datos.ajustes.avisoMin ? datos.ajustes.avisoMin + ' min antes' : 'a la hora') : '09:00'}</button></div>` : ''}
       <div class="sheet-actions">
         ${it.fecha !== hoy ? '<button class="btn" data-act="det-hoy">Pasar a hoy</button>' : ''}
@@ -1645,7 +1872,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     const vv = window.visualViewport;
     if (!vv) return;
     const abajo = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-    for (const id of ['sheet-form', 'sheet-confirm', 'sheet-det', 'sheet-estado', 'sheet-cierre']) {
+    for (const id of ['sheet-form', 'sheet-confirm', 'sheet-det', 'sheet-estado', 'sheet-cierre', 'sheet-sesion']) {
       const el = document.getElementById(id);
       el.style.bottom = abajo + 'px';
       el.style.maxHeight = Math.max(240, vv.height - 12) + 'px';
@@ -1850,6 +2077,16 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       case 'f-sinhora': F.hora.value = ''; F.horaFin.value = ''; F.finAuto = false; syncChipsDia(); break;
       case 'f-sinfin': F.horaFin.value = ''; F.finAuto = false; syncChipsDia(); break;
       case 'f-plant': aplicarPlantilla(b.dataset.plant); break;
+      case 'ses-nueva': abrirSesion(null, 'nueva'); break;
+      case 'ses-iniciar': iniciarSesion(b.dataset.tipo, null); break;
+      case 'det-sesion': iniciarSesion(b.dataset.tipo, S.detId); break;
+      case 'ses-ver': { cerrarHoja('sheet-det'); const sid = b.dataset.ses || (sesionActiva() || {}).id; if (sid) abrirSesion(sid, 'ver'); break; }
+      case 'ses-terminar-pill': { const s = sesionActiva(); if (s) terminarSesion(s.id); break; }
+      case 'ses-terminar': if (S.sesId) terminarSesion(S.sesId); break;
+      case 'ses-corregir': S.sesModo = 'corregir'; pintarSesion(); break;
+      case 'ses-guardar': guardarCorreccion(); break;
+      case 'ses-eliminar': eliminarSesion(); break;
+      case 'cerrar-sesion': cerrarHoja('sheet-sesion'); break;
       case 'cierre': abrirCierre(); break;
       case 'cerrar-cierre': cerrarHoja('sheet-cierre'); break;
       case 'cierre-guardar': guardarCierre(); break;
@@ -1870,6 +2107,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     if (!document.getElementById('sheet-form').hidden) { cerrarForm(); return; }
     if (!document.getElementById('sheet-estado').hidden) { cerrarHoja('sheet-estado'); return; }
     if (!document.getElementById('sheet-cierre').hidden) { cerrarHoja('sheet-cierre'); return; }
+    if (!document.getElementById('sheet-sesion').hidden) { cerrarHoja('sheet-sesion'); return; }
     cerrarHoja('sheet-det');
   });
   document.addEventListener('keydown', e => {
@@ -1877,6 +2115,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     if (!document.getElementById('sheet-confirm').hidden) document.getElementById('confirm-no').click();
     else if (!document.getElementById('sheet-estado').hidden) cerrarHoja('sheet-estado');
     else if (!document.getElementById('sheet-cierre').hidden) cerrarHoja('sheet-cierre');
+    else if (!document.getElementById('sheet-sesion').hidden) cerrarHoja('sheet-sesion');
     else if (!document.getElementById('sheet-form').hidden) cerrarForm();
     else if (!document.getElementById('sheet-det').hidden) cerrarHoja('sheet-det');
   });
