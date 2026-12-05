@@ -1,8 +1,8 @@
 // LIFE THE GAME: modo sin conexión. Solo guarda los archivos de la app, nunca tus datos (esos viven en el navegador).
 // Cambia VERSION cada vez que publiques una versión nueva para que el teléfono la descargue.
-const VERSION = 'life-v0.2.6';
+const VERSION = 'life-v0.2.7';
 const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png',
-  './avatar3d.js', './avatar-prueba.html', './vendor/three.module.min.js'];
+  './avatar3d.js', './habitacion3d.js', './avatar-prueba.html', './vendor/three.module.min.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));

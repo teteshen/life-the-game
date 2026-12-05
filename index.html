@@ -230,8 +230,8 @@ h2 { font-size: 14px; font-weight: 600; letter-spacing: .1em; text-transform: up
 #escena.est-chambeando #luz-monitores { opacity: 1; }
 #av-burbuja text { font-family: var(--f-display); font-weight: 700; font-size: 13px; fill: #f2f2f4; }
 /* Avatar 3D encima del cuarto dibujado. Si el 3D no carga, se queda el personaje dibujado. */
-#av3d { position: absolute; display: block; pointer-events: none; }
-#escena.av3d #av-piernas, #escena.av3d #av-cuerpo-anim, #escena.av3d #aura, #escena.av3d #avatar > ellipse { display: none; }
+#av3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+#escena.av3d > svg { display: none; }
 #escena.est-dormir #av3d { filter: brightness(.6); }
 html.av3d-on .escena-nota { display: none; }
 .est-ops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -776,7 +776,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
      CONFIGURACIÓN DEL JUEGO: ajusta aquí los valores después de probarlos
      ===================================================================== */
   const GAME = {
-    version: '0.2.6',
+    version: '0.2.7',
     xpPorPrioridad: { baja: 10, media: 20, alta: 35 },
     // XP para pasar del nivel N al N+1 = nivelBase + nivelIncremento × (N − 1)
     nivelBase: 100,
@@ -1449,7 +1449,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
         const hs = habitosDelDia(hoy), hh = hs.filter(h => marcado(h.id, hoy)).length, r = regDe(hoy);
         cuerpo += `<div class="sec" id="sec-habitos"><div class="sec-head"><h2>Hábitos de hoy</h2><span class="count">${hs.length ? `${hh}/${hs.length}` : ''}</span></div>
           ${hs.length ? listaHabitosHoy() : `<div class="empty-state"><span>${datos.habitos.some(h => h.activo) ? 'Hoy no te toca ningún hábito.' : 'Agrega hábitos como tomar agua, leer o estirarte.'}</span></div>`}
-          <div class="btns" style="margin-top:8px"><button class="btn" data-act="habitos">${datos.habitos.length ? 'Administrar hábitos' : '+ Agregar hábito'}</button></div>
+          <div class="btns" style="margin-top:8px"><button class="btn" data-act="habitos">${datos.habitos.length ? 'Administrar hábitos' : '+ Agregar hábito'}</button>${planFaltante().length ? '<button class="btn" data-act="hab-plan">Cargar plan de Checho</button>' : ''}</div>
         </div>
         <div class="sec"><div class="sec-head"><h2>Registro de hoy</h2></div>
           <div class="reg-card"><p>${r ? esc(resumenRegistro(r)) : 'Sueño, energía y ánimo · 10 segundos'}</p><button class="btn${r ? '' : ' primary'}" data-act="registro">${r ? 'Editar' : 'Registrar'}</button></div>
@@ -1988,7 +1988,32 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       ${act.length ? `<ul class="hab-lista">${act.map(fila).join('')}</ul>` : '<div class="empty-state"><span>Todavía no tienes hábitos.</span></div>'}
       ${pau.length ? `<div class="sec-head" style="margin-top:14px"><h2>En pausa</h2><span class="count">${pau.length}</span></div><ul class="hab-lista">${pau.map(fila).join('')}</ul>` : ''}
       ${act.length ? (() => { const n = act.filter(h => h.hora).length; return `<div class="panel" style="margin-top:12px"><p style="margin:0 0 8px">${n ? `<strong>${n} hábito${n === 1 ? '' : 's'} con hora.</strong> Se mandan al Calendario del iPhone como evento que se repite en sus días, con alarma a esa hora.` : 'Ponle hora a un hábito para mandarlo al Calendario con alarma.'}</p>${n ? '<div class="btns"><button type="button" class="btn" data-act="hab-cal">Mandar al Calendario</button></div><p class="hint">Si después cambias la hora o los días, el Calendario no se entera solo: borra el evento viejo allá y vuelve a mandarlo.</p>' : ''}</div>`; })() : ''}
+      ${(() => { const f = planFaltante(); return f.length ? `<div class="panel" style="margin-top:12px"><p style="margin:0 0 8px"><strong>Plan de Checho · mínimos diarios.</strong> ${f.length === PLAN_CHECHO.length ? `Carga ${f.length} hábitos de un jalón` : `Te faltan ${f.length} de sus hábitos`}: Marketplace, contenido, entregas y #REPORTE.</p><div class="btns"><button type="button" class="btn" data-act="hab-plan">Cargar plan de Checho</button></div></div>` : ''; })()}
       <div class="sheet-actions"><button type="button" class="btn primary grande" data-act="hab-nuevo" style="flex:1" ${datos.habitos.length >= MAX_HABITOS ? 'disabled' : ''}>+ Nuevo hábito</button></div>`;
+  }
+  // Mínimos diarios del «Plan Tete» de Checho (nov 2026). Son hábitos: palomita por día, sin XP ni rachas.
+  const PLAN_CHECHO = [
+    { nombre: '10 publicaciones en Marketplace', hora: null },
+    { nombre: '3 reels', hora: null },
+    { nombre: '3 trial reels', hora: null },
+    { nombre: '3 a 5 TikToks', hora: null },
+    { nombre: 'Más de 10 historias', hora: null },
+    { nombre: '20 min en la cuenta de estudio', hora: null },
+    { nombre: 'Grabar todas las entregas', hora: null },
+    { nombre: '#WIN y #REPORTE al grupo', hora: '21:30' }
+  ];
+  const normNombre = s => s.trim().toLowerCase();
+  function planFaltante() { const ya = new Set(datos.habitos.map(h => normNombre(h.nombre))); return PLAN_CHECHO.filter(p => !ya.has(normNombre(p.nombre))); }
+  async function cargarPlanChecho() {
+    const f = planFaltante();
+    if (!f.length) { toast('Ya tienes todo el plan de Checho', null); return; }
+    const cabe = Math.max(0, MAX_HABITOS - datos.habitos.length);
+    if (cabe < f.length) { toast(`Solo caben ${cabe} hábitos más (máximo ${MAX_HABITOS})`, null); return; }
+    const ok = await confirmar(`¿Cargar ${f.length} hábitos del plan de Checho?`, f.map(p => p.nombre + (p.hora ? ' (' + p.hora + ')' : '')).join(' · ') + '. Todos los días. Los puedes editar, pausar o borrar.', 'Cargar');
+    if (!ok) return;
+    for (const p of f) datos.habitos.push({ id: uid(), nombre: p.nombre, dias: [0, 1, 2, 3, 4, 5, 6], hora: p.hora, activo: true, creadoEn: isoAhora() });
+    guardar(); render(); abrirHabitos('lista');
+    toast(`Plan cargado: ${f.length} hábitos`, null);
   }
   function guardarHabito() {
     const g = S.hab;
@@ -2548,6 +2573,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       case 'reg-borrar': borrarRegistro(); break;
       case 'habitos': abrirHabitos('lista'); break;
       case 'cerrar-habitos': cerrarHoja('sheet-habitos'); break;
+      case 'hab-plan': cargarPlanChecho(); break;
       case 'hab-lista': abrirHabitos('lista'); break;
       case 'hab-nuevo': abrirHabitos('form'); setTimeout(() => { const i = document.getElementById('hab-nombre'); if (i) i.focus(); }, 50); break;
       case 'hab-editar': abrirHabitos('form', b.dataset.hab); break;
@@ -2669,51 +2695,47 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     document.getElementById('banner-instalar').hidden = !(esIOS && modoApp() === 'navegador' && location.protocol === 'https:' && !visto);
   })();
 
-  /* ===== Avatar 3D en Inicio =====
-     Se carga después de pintar la app (no la frena). Si el teléfono no soporta 3D o el archivo no carga,
-     se queda el personaje dibujado. Solo se anima con Inicio en pantalla, a 30 cuadros por segundo, para cuidar la batería. */
+  /* ===== Avatar y habitación 3D en Inicio =====
+     Se cargan después de pintar la app (no la frenan). Si el teléfono no soporta 3D o un archivo no carga,
+     se queda el cuarto dibujado. Solo se anima con Inicio en pantalla, a 30 cuadros por segundo, para cuidar la batería. */
   const POSE_DE_ESTADO = { chill: 'reposo', chambeando: 'sentado', descanso: 'descanso', comiendo: 'comiendo', ejercicio: 'ejercicio', dormir: 'dormir' };
   async function cargarAvatar3D() {
     if (modoApp() === 'marco') return; // el visor de claude.ai no deja cargar módulos aparte
     try {
-      const mod = await import('./avatar3d.js');
-      AV3D = montarAvatar3D(mod);
-    } catch (e) { console.warn('Avatar 3D no disponible; se queda el dibujo.', e); AV3D = null; }
+      const [mod, hab] = await Promise.all([import('./avatar3d.js'), import('./habitacion3d.js')]);
+      AV3D = montarAvatar3D(mod, hab);
+    } catch (e) { console.warn('3D no disponible; se queda el dibujo.', e); AV3D = null; }
   }
-  function montarAvatar3D(mod) {
+  function montarAvatar3D(mod, hab) {
     const { THREE } = mod;
     const escenaEl = document.getElementById('escena'), canvas = document.getElementById('av3d');
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
-    renderer.setClearColor(0x000000, 0);
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.95;
+    renderer.toneMappingExposure = 1.0;
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(30, 0.5, 0.1, 20);
-    // Luces del cuarto: ambiente de noche, LED rojo arriba a la izquierda y monitores azules a la derecha.
-    scene.add(new THREE.HemisphereLight('#d6ddff', '#2a1a1e', 1.1));
-    const key = new THREE.DirectionalLight('#fff1e0', 1.8); key.position.set(1.5, 3.5, 3.5); scene.add(key);
-    const led = new THREE.DirectionalLight('#ff2a35', 2.6); led.position.set(-3, 3, -2); scene.add(led);
-    const monitor = new THREE.DirectionalLight('#5f9bff', 1.3); monitor.position.set(3, 1.2, 1); scene.add(monitor);
+    scene.background = new THREE.Color('#0a080c');
+    const camera = new THREE.PerspectiveCamera(55, 0.5, 0.1, 30);
+    const cuarto = hab.crearHabitacion(); scene.add(cuarto.grupo);
     const sombra = mod.crearSombra(); scene.add(sombra);
     const av = mod.crearAvatar(); scene.add(av.raiz);
-    av.raiz.rotation.y = 0.28; // voltea un poco hacia los monitores
+    av.raiz.position.copy(cuarto.posAvatar); sombra.position.x = cuarto.posAvatar.x; sombra.position.z = cuarto.posAvatar.z;
+    av.raiz.rotation.y = 0.25; // voltea un poco hacia el escritorio
     av.poner(POSE_DE_ESTADO[datos.ajustes.estadoAvatar.id] || 'reposo');
 
-    // El cuarto es un SVG de 390×844 que llena la pantalla recortando ("slice").
-    // El lienzo 3D se coloca donde estaba el personaje dibujado, sin importar el tamaño del teléfono.
-    const CAJA = { x: -26, y: 250, w: 264, h: 512 }; // un poco a la izquierda para que el panel de misiones no le tape la cara
+    // Encuadre: el avatar abajo a la izquierda (como en el dibujo) y el cuarto detrás.
+    // A lo alto siempre se ven ~3.1 m a la distancia del avatar; en pantallas anchas se ve más cuarto a los lados.
     function ajustar() {
       const W = escenaEl.clientWidth, H = escenaEl.clientHeight;
       if (!W || !H) return;
-      const s = Math.max(W / 390, H / 844), ox = (W - 390 * s) / 2, oy = (H - 844 * s) / 2;
-      const w = CAJA.w * s, h = CAJA.h * s;
-      Object.assign(canvas.style, { left: (ox + CAJA.x * s) + 'px', top: (oy + CAJA.y * s) + 'px', width: w + 'px', height: h + 'px' });
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.position.set(0, 1.0, 4.3);
-      camera.lookAt(0, 0.93, 0);
+      renderer.setSize(W, H, false);
+      camera.aspect = W / H;
+      const ancho = W / H > 0.75;
+      // Pies como al 88 % de la pantalla y cabeza debajo de los paneles de arriba.
+      camera.fov = ancho ? 48 : 55;
+      camera.position.set(ancho ? 0.25 : 0.05, 1.45, cuarto.posAvatar.z + 3.45);
+      camera.lookAt(ancho ? 0.25 : 0.05, 1.36, cuarto.posAvatar.z);
       camera.updateProjectionMatrix();
     }
     const reloj = new THREE.Clock();
@@ -2724,6 +2746,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       if (acum < 1 / 31) return; // tope de 30 cuadros por segundo
       const paso = Math.min(acum, 0.1); acum = 0;
       const alto = av.actualizar(paso);
+      cuarto.actualizar(paso, av.estado === 'dormir');
       sombra.scale.setScalar(0.8 - alto * 1.4);
       renderer.render(scene, camera);
     }

@@ -32,7 +32,7 @@ export function guardarLook(look) {
 }
 
 // ---------- Construcción ----------
-export function crearAvatar() {
+export function crearAvatar({ sillaSiempre = false } = {}) {
   const mat = (color, roughness = 0.8) => new THREE.MeshStandardMaterial({ color, roughness });
   const M = {
     piel: mat('#e0ab84', 0.55), pielOsc: mat('#c99470', 0.6),
@@ -177,7 +177,7 @@ export function crearAvatar() {
     const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.17, 12), negro); poste.position.set(0, 0.11, -0.02); silla.add(poste);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.035, 5), negro); base.position.set(0, 0.03, -0.02); silla.add(base);
   }
-  silla.visible = false; raiz.add(silla);
+  silla.visible = sillaSiempre; raiz.add(silla);
 
   let look = leerLook();
   function setLook(nuevo) {
@@ -268,7 +268,7 @@ export function crearAvatar() {
     J.pL.rodilla.rotation.x = p.lk; J.pR.rodilla.rotation.x = p.rk;
     J.pL.tobillo.rotation.x = p.la; J.pR.tobillo.rotation.x = p.ra;
   }
-  function entrar(n) { estado = n; tEstado = 0; silla.visible = SENTADOS.includes(n); }
+  function entrar(n) { estado = n; tEstado = 0; silla.visible = sillaSiempre || SENTADOS.includes(n); }
   // Estado de fondo (reposo, sentado, descanso, dormir, comiendo, ejercicio).
   function poner(n) {
     if (!POSES[n] || MOMENTOS.includes(n)) return;
