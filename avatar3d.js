@@ -148,6 +148,46 @@ export function crearAvatar({ sillaSiempre = false } = {}) {
   }
   J.bL = brazo(1); J.bR = brazo(-1);
 
+  // Puff (vape desechable) en la mano derecha; solo se ve en el estado «fumando».
+  const puff = grupo(J.bR.mano, 0.005, -0.06, 0.035);
+  {
+    const cuerpo = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.085, 0.016), new THREE.MeshStandardMaterial({ color: '#7b3fd0', roughness: 0.35, metalness: 0.3 }));
+    puff.add(cuerpo);
+    const franja = new THREE.Mesh(new THREE.BoxGeometry(0.031, 0.012, 0.017), new THREE.MeshStandardMaterial({ color: '#ff4fa3', roughness: 0.4, emissive: '#ff4fa3', emissiveIntensity: 0.4 }));
+    franja.position.y = 0.022; puff.add(franja);
+    const boquilla = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.02, 0.011), mat('#111114', 0.5));
+    boquilla.position.y = -0.052; puff.add(boquilla);
+  }
+  puff.visible = false;
+
+  // Humo: bolitas transparentes que suben y se desvanecen (pocas, para cuidar la batería).
+  const humo = new THREE.Group(); raiz.add(humo);
+  const HUMO_GEO = new THREE.SphereGeometry(1, 10, 8);
+  const bocanadas = Array.from({ length: 10 }, () => {
+    const m = new THREE.Mesh(HUMO_GEO, new THREE.MeshBasicMaterial({ color: '#e8e4ee', transparent: true, opacity: 0, depthWrite: false }));
+    m.visible = false; humo.add(m); return { m, vida: 0, v: new THREE.Vector3() };
+  });
+  const posBoca = new THREE.Vector3();
+  function soltarHumo() {
+    const b = bocanadas.find(x => x.vida <= 0); if (!b) return;
+    sonrisa.getWorldPosition(posBoca); raiz.worldToLocal(posBoca);
+    b.m.position.copy(posBoca); b.m.position.z += 0.02;
+    b.v.set(-0.05 + (Math.random() - 0.5) * 0.06, 0.2 + Math.random() * 0.06, 0.16 + Math.random() * 0.05); // sube y se aleja de la cara
+    b.vida = 2.4; b.m.visible = true;
+  }
+  function moverHumo(dt) {
+    for (const b of bocanadas) {
+      if (b.vida <= 0) continue;
+      b.vida -= dt;
+      if (b.vida <= 0) { b.m.visible = false; continue; }
+      const f = 1 - b.vida / 2.4; // 0 → 1
+      b.m.position.addScaledVector(b.v, dt);
+      b.v.multiplyScalar(1 - dt * 0.5);
+      b.m.scale.setScalar(0.02 + f * 0.09);
+      b.m.material.opacity = 0.38 * (1 - f) * Math.min(1, f * 8);
+    }
+  }
+
   // Piernas con pants y tenis
   function pierna(s) {
     const muslo = grupo(J.cadera, s * 0.08, -0.02, 0);
@@ -198,6 +238,7 @@ export function crearAvatar({ sillaSiempre = false } = {}) {
   const POSE_KEYS = ['y', 'cx', 'cz', 'tx', 'ty', 'tz', 'hx', 'hy', 'hz', 'lsx', 'lsz', 'rsx', 'rsz', 'lc', 'rc', 'llx', 'llz', 'rlx', 'rlz', 'lk', 'rk', 'la', 'ra'];
   const cero = () => Object.fromEntries(POSE_KEYS.map(k => [k, 0]));
   const mirar = (t, f = 1) => ({ hy: (Math.sin(t * 0.37) * 0.28 + Math.sin(t * 0.91) * 0.08) * f, hx: Math.sin(t * 0.53) * 0.05 - 0.03, hz: Math.sin(t * 0.6) * 0.04 });
+  const CICLO_PUFF = 7;
   const pulso = (t, periodo, dur) => { const f = (t % periodo) / dur; return f < 1 ? Math.sin(f * Math.PI) : 0; };
   const POSES = {
     reposo(t) {
@@ -232,6 +273,11 @@ export function crearAvatar({ sillaSiempre = false } = {}) {
       p.rsx = -0.5 * m - 0.05; p.rsz = -0.25 * m - 0.14; p.rc = -0.2 - 1.9 * m; p.hx = 0.06 * m;
       return p;
     },
+    fumando(t) { // sentado y relajado; cada 7 s se lleva el puff a la boca
+      const p = POSES.descanso(t), m = pulso(t, CICLO_PUFF, 2.4);
+      p.rsx = -0.2 - 1.05 * m; p.rsz = -0.3 + 1.15 * m; p.rc = -0.5 - 1.6 * m; p.hx = -0.12 + 0.1 * m; p.hy = p.hy * (1 - m);
+      return p;
+    },
     ejercicio(t) { // trote en su lugar
       const p = cero(), w = t * 9, a = Math.sin(w), up = Math.max(0, a), dn = Math.max(0, -a);
       p.y = ALTO_CADERA + Math.abs(a) * 0.025; p.tx = 0.08; p.hx = -0.04;
@@ -253,7 +299,7 @@ export function crearAvatar({ sillaSiempre = false } = {}) {
       return p;
     }
   };
-  const SENTADOS = ['sentado', 'descanso', 'dormir'];
+  const SENTADOS = ['sentado', 'descanso', 'dormir', 'fumando'];
   const MOMENTOS = ['saludo', 'festejo'];
   const pose = POSES.reposo(0);
   let estado = 'reposo', base = 'reposo', t = 0, tEstado = 0, finMomento = 0;
@@ -268,7 +314,7 @@ export function crearAvatar({ sillaSiempre = false } = {}) {
     J.pL.rodilla.rotation.x = p.lk; J.pR.rodilla.rotation.x = p.rk;
     J.pL.tobillo.rotation.x = p.la; J.pR.tobillo.rotation.x = p.ra;
   }
-  function entrar(n) { estado = n; tEstado = 0; silla.visible = sillaSiempre || SENTADOS.includes(n); }
+  function entrar(n) { estado = n; tEstado = 0; silla.visible = sillaSiempre || SENTADOS.includes(n); puff.visible = n === 'fumando'; }
   // Estado de fondo (reposo, sentado, descanso, dormir, comiendo, ejercicio).
   function poner(n) {
     if (!POSES[n] || MOMENTOS.includes(n)) return;
@@ -281,15 +327,20 @@ export function crearAvatar({ sillaSiempre = false } = {}) {
     entrar(n); finMomento = segundos;
   }
 
-  let proxParpadeo = 2, parpadeo = 0;
+  let proxParpadeo = 2, parpadeo = 0, aguaHumo = 0;
   function expresion(dt) {
     proxParpadeo -= dt;
     if (proxParpadeo <= 0) { parpadeo = 0.14; proxParpadeo = 2.5 + Math.random() * 3; }
     parpadeo = Math.max(0, parpadeo - dt);
+    // Fase del puff: jala con la mano en la boca (ojos entrecerrados) y luego suelta el humo (boca en «o»).
+    const fase = estado === 'fumando' ? t % CICLO_PUFF : -1;
+    const jalando = fase > 0.7 && fase < 1.8, exhalando = fase > 2.3 && fase < 3.6;
     const cerrados = estado === 'dormir' || parpadeo > 0;
-    ojos.forEach(o => o.scale.y = cerrados ? 0.12 : 1);
+    ojos.forEach(o => o.scale.y = cerrados ? 0.12 : jalando ? 0.55 : 1);
     const feliz = estado === 'festejo' || estado === 'saludo';
-    sonrisa.visible = estado !== 'festejo'; bocaAbierta.visible = estado === 'festejo';
+    sonrisa.visible = estado !== 'festejo' && !exhalando; bocaAbierta.visible = estado === 'festejo' || exhalando;
+    bocaAbierta.scale.setScalar(exhalando ? 0.5 : 1);
+    if (exhalando) { aguaHumo -= dt; if (aguaHumo <= 0) { soltarHumo(); aguaHumo = 0.13; } }
     cejas.forEach(c => c.m.position.y = c.y + (feliz ? 0.012 : 0) + (estado === 'festejo' ? Math.sin(t * 12) * 0.003 : 0));
   }
 
@@ -302,6 +353,7 @@ export function crearAvatar({ sillaSiempre = false } = {}) {
     for (const n of POSE_KEYS) pose[n] += (meta[n] - pose[n]) * k;
     aplicarPose(pose);
     expresion(dt);
+    moverHumo(dt);
     return Math.max(0, pose.y - ALTO_CADERA);
   }
 

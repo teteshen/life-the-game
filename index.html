@@ -396,6 +396,34 @@ textarea.code { width: 100%; min-height: 120px; padding: 10px; font: 12px/1.4 ui
 .xptable b { font-variant-numeric: tabular-nums; }
 .version { text-align: center; font-size: 12px; color: var(--muted); }
 
+/* ===== Modo privado y Dinero ===== */
+.priv-btn { margin-top: 4px; min-height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: inherit; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+html.en-inicio .priv-btn { background: rgba(0, 0, 0, .35); border-color: var(--glass-line); color: var(--glass-ink); }
+html.privado .priv-btn { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.dn-acc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.dn-acc .btn { min-height: 56px; font-size: 15px; padding: 0 6px; }
+.dn-res { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 14px; align-items: baseline; }
+.dn-res span { color: var(--muted); }
+.dn-res b { font-variant-numeric: tabular-nums; text-align: right; }
+.dn-res .tot { color: var(--ink); font-weight: 700; padding-top: 6px; border-top: 1px solid var(--line); }
+.dn-res b.tot { font-family: var(--f-display); font-size: 22px; }
+.dn-res .neg { color: var(--accent-fg); }
+.dn-mov { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); width: 100%; text-align: left; color: var(--ink); }
+.dn-mov .ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-weight: 800; font-size: 15px; background: var(--bg); border: 1px solid var(--line); }
+.dn-mov .ic.v { color: var(--ok); } .dn-mov .ic.g { color: var(--accent-fg); } .dn-mov .ic.c { color: var(--muted); }
+.dn-mov .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dn-mov .tx b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.dn-mov .tx small { color: var(--muted); font-size: 12px; }
+.dn-mov .mt { font-weight: 700; font-variant-numeric: tabular-nums; }
+.dn-mov .pend { color: var(--accent-fg); font-weight: 700; }
+.dn-pend { display: flex; gap: 8px; align-items: stretch; }
+.dn-pend .dn-mov { flex: 1; min-width: 0; }
+.dn-pend .btn { flex: none; }
+.dn-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.num-input { width: 100%; height: 48px; padding: 0 12px; font-size: 18px; font-weight: 700; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); font-variant-numeric: tabular-nums; }
+.dn-calc { margin: 0; padding: 10px 12px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+.dn-calc b { color: var(--ink); }
+
 /* ===== Barra inferior ===== */
 .tabbar {
   position: relative; z-index: 3;
@@ -629,7 +657,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       <span class="pp-av"><svg viewBox="102 384 96 96" aria-hidden="true"><use href="#av-cabeza"/></svg></span>
       <span class="pp-txt"><b id="hud-nivel">Nivel 1</b><span class="xpbar"><i id="hud-xp"></i></span><small id="hud-xptxt">0 / 100 XP</small></span>
     </button>
-    <div class="hud-der"><span class="wordmark">LIFE<span>THE GAME</span></span><span class="reloj" id="hud-reloj"></span></div>
+    <div class="hud-der"><span class="wordmark">LIFE<span>THE GAME</span></span><span class="reloj" id="hud-reloj"></span><button type="button" class="priv-btn" id="hud-priv" data-act="privado">Ocultar</button></div>
   </header>
   <div class="banner" id="banner-storage" hidden>Este navegador no está guardando datos. Lo que registres se perderá al cerrar.</div>
   <div class="banner" id="banner-instalar" hidden>Estás en Safari, por eso no sale en pantalla completa. Toca Compartir → «Agregar a pantalla de inicio» (con «Abrir como app web» prendido) y abre LIFE desde el ícono.<button type="button" data-act="ocultar-instalar">Entendido</button></div>
@@ -638,6 +666,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     <section class="vista vista-inicio" id="v-inicio" aria-label="Inicio"></section>
     <section class="vista" id="v-agenda" aria-label="Agenda" hidden></section>
     <section class="vista" id="v-misiones" aria-label="Misiones" hidden></section>
+    <section class="vista" id="v-dinero" aria-label="Dinero" hidden></section>
     <section class="vista" id="v-perfil" aria-label="Perfil" hidden></section>
   </main>
 
@@ -646,7 +675,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     <button class="tab" data-act="ir" data-vista="agenda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Agenda</button>
     <button class="lester" data-act="lester" aria-label="Lester, asistente de voz (todavía no disponible)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Lester</button>
     <button class="tab" data-act="ir" data-vista="misiones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8l1.5 1.5L13 7M9 14h6M9 17h4"/></svg>Misiones</button>
-    <button class="tab" data-act="ir" data-vista="perfil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Perfil</button>
+    <button class="tab" data-act="ir" data-vista="dinero"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>Dinero</button>
   </nav>
 </div>
 
@@ -749,6 +778,10 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   <div class="sheet-in" id="hab-body"></div>
 </section>
 
+<section class="sheet" id="sheet-dinero" role="dialog" aria-modal="true" aria-labelledby="dn-h" hidden>
+  <div class="sheet-in" id="dn-body"></div>
+</section>
+
 <section class="sheet" id="sheet-confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-msg" hidden>
   <div class="sheet-in">
     <div class="grab"></div>
@@ -776,7 +809,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
      CONFIGURACIÓN DEL JUEGO: ajusta aquí los valores después de probarlos
      ===================================================================== */
   const GAME = {
-    version: '0.2.7',
+    version: '0.3.0',
     xpPorPrioridad: { baja: 10, media: 20, alta: 35 },
     // XP para pasar del nivel N al N+1 = nivelBase + nivelIncremento × (N − 1)
     nivelBase: 100,
@@ -786,7 +819,19 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   };
   const TZ = 'America/Tijuana';
   const STORAGE_KEY = 'lifeTheGame.datos';
-  const SCHEMA_VERSION = 6; // v2: estado «cancelada», horaFin, estado del avatar y su registro · v3: cierres del día y plantilla · v4: sesiones · v5: hábitos, marcas y registro del día · v6: series de misiones (items[].serie) y hora de hábitos
+  const SCHEMA_VERSION = 7; // v2: estado «cancelada», horaFin, estado del avatar y su registro · v3: cierres del día y plantilla · v4: sesiones · v5: hábitos, marcas y registro del día · v6: series de misiones (items[].serie) y hora de hábitos · v7: dinero (ventas, gastos, cuenta con Checho), modo privado
+  const COPIA_KEY = STORAGE_KEY + '.copia.'; // copias automáticas diarias en este teléfono (no protegen si pierdes el teléfono)
+  const MAX_COPIAS = 7, DIAS_AVISO_RESPALDO = 7;
+
+  // Dinero: nunca da XP. Un pedido no pagado no cuenta como ingreso ni como pieza vendida.
+  const DINERO_DEF = { costo: 600, precioVendedor: 950, precioCliente: 1500, fijosMes: 10000 }; // valores por defecto; se cambian en Dinero → Precios
+  const CAT_GASTO = [
+    { id: 'comida', nombre: 'Comida' }, { id: 'cafe', nombre: 'Café' }, { id: 'gasolina', nombre: 'Gasolina' },
+    { id: 'salidas', nombre: 'Salidas' }, { id: 'coche', nombre: 'Mensualidad coche' }, { id: 'suscripciones', nombre: 'Suscripciones' }, { id: 'otros', nombre: 'Otros' }
+  ];
+  const CATG_IDS = CAT_GASTO.map(c => c.id);
+  const CAT_FIJOS = ['coche', 'suscripciones']; // cuentan para tus gastos fijos del mes
+  const MAX_VENTAS = 5000, MAX_GASTOS = 10000, MAX_CHECHO = 3000;
 
   // Estados del avatar: solo cambian la escena y se registran con hora. Nunca dan XP.
   let AV3D = null; // avatar 3D de Inicio (se monta al final, ver «Avatar 3D en Inicio»)
@@ -796,7 +841,8 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     { id: 'descanso', nombre: 'Descanso', c: '#8d9ce0', burbuja: 'Descanso' },
     { id: 'comiendo', nombre: 'Comiendo', c: '#d1a160', burbuja: 'Comiendo' },
     { id: 'ejercicio', nombre: 'Ejercicio', c: '#6fbf8f', burbuja: 'Ejercicio' },
-    { id: 'dormir', nombre: 'Dormir', c: '#9c9ca5', burbuja: 'Zzz' }
+    { id: 'dormir', nombre: 'Dormir', c: '#9c9ca5', burbuja: 'Zzz' },
+    { id: 'puff', nombre: 'Puff', c: '#a77be0', burbuja: 'Puff', privado: true } // solo informativo, como todos: nunca da XP. Se oculta en modo privado.
   ];
   const EST_IDS = ESTADOS.map(e => e.id);
   const MAX_REGISTRO_ESTADOS = 1000;
@@ -882,7 +928,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
 
   /* ===== Datos y persistencia ===== */
   function estadoVacio() {
-    return { app: 'LIFE THE GAME', schemaVersion: SCHEMA_VERSION, creado: isoAhora(), actualizado: isoAhora(), items: [], registroEstados: [], cierres: [], sesiones: [], habitos: [], marcas: [], registros: [], ajustes: { tema: 'auto', nombre: 'Tete', ultimoRespaldo: null, avisoMin: 15, estadoAvatar: { id: 'chill', desde: null } } };
+    return { app: 'LIFE THE GAME', schemaVersion: SCHEMA_VERSION, creado: isoAhora(), actualizado: isoAhora(), items: [], registroEstados: [], cierres: [], sesiones: [], habitos: [], marcas: [], registros: [], ventas: [], gastos: [], checho: [], ajustes: { tema: 'auto', nombre: 'Tete', ultimoRespaldo: null, avisoMin: 15, estadoAvatar: { id: 'chill', desde: null }, privado: false, dinero: { ...DINERO_DEF } } };
   }
   function normalizarItem(it) {
     const esMision = it.esMision !== false;
@@ -972,6 +1018,32 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       .filter(r => (r.sueno !== null || r.energia !== null || r.animo !== null) && !vistosR.has(r.fecha) && vistosR.add(r.fecha))
       .sort((a, b) => a.fecha < b.fecha ? -1 : 1)
       .slice(-MAX_REGISTROS);
+    // v6 → v7: no había dinero; se crean las listas vacías. Montos en pesos, con centavos como máximo.
+    const lana = x => { if (x === null || x === undefined || x === '') return null; const n = Math.round(Number(x) * 100) / 100; return isFinite(n) && n >= 0 && n <= 10000000 ? n : null; };
+    const entero = (x, a, z) => { const n = Number(x); return Number.isInteger(n) && n >= a && n <= z ? n : null; };
+    const txt = (x, n) => String(x || '').trim().slice(0, n);
+    const idsDin = new Set();
+    const idDin = x => { let id = String(x || uid()); if (idsDin.has(id)) id = uid(); idsDin.add(id); return id; };
+    const ventas = (Array.isArray(d.ventas) ? d.ventas : [])
+      .filter(v => v && reFecha.test(v.fecha) && lana(v.precio) !== null && entero(v.piezas, 1, 500) !== null)
+      .map(v => {
+        const pagado = !!v.pagado;
+        return { id: idDin(v.id), fecha: v.fecha, modelo: txt(v.modelo, 60) || 'Perfume', piezas: v.piezas, tipo: v.tipo === 'vendedor' ? 'vendedor' : 'cliente', quien: txt(v.quien, 40),
+          precio: lana(v.precio), costo: lana(v.costo) === null ? DINERO_DEF.costo : lana(v.costo), pago: v.pago === 'transferencia' ? 'transferencia' : 'efectivo',
+          pagado, pagadoEn: pagado ? (okISO(v.pagadoEn) ? v.pagadoEn : isoAhora()) : null, nota: txt(v.nota, 300), creadoEn: okISO(v.creadoEn) ? v.creadoEn : isoAhora() };
+      })
+      .slice(-MAX_VENTAS);
+    const gastos = (Array.isArray(d.gastos) ? d.gastos : [])
+      .filter(g => g && reFecha.test(g.fecha) && lana(g.monto) > 0)
+      .map(g => ({ id: idDin(g.id), fecha: g.fecha, monto: lana(g.monto), cat: CATG_IDS.includes(g.cat) ? g.cat : 'otros', nota: txt(g.nota, 120), creadoEn: okISO(g.creadoEn) ? g.creadoEn : isoAhora() }))
+      .slice(-MAX_GASTOS);
+    const checho = (Array.isArray(d.checho) ? d.checho : [])
+      .filter(c => c && reFecha.test(c.fecha) && (c.tipo === 'llevo' ? entero(c.piezas, 1, 2000) !== null && lana(c.monto) !== null : c.tipo === 'pago' && lana(c.monto) > 0))
+      .map(c => ({ id: idDin(c.id), fecha: c.fecha, tipo: c.tipo, piezas: c.tipo === 'llevo' ? c.piezas : 0, monto: lana(c.monto), nota: txt(c.nota, 120), creadoEn: okISO(c.creadoEn) ? c.creadoEn : isoAhora() }))
+      .slice(-MAX_CHECHO);
+    const dn = aj.dinero || {};
+    const dinero = {};
+    for (const k in DINERO_DEF) dinero[k] = lana(dn[k]) === null ? DINERO_DEF[k] : lana(dn[k]);
     return {
       app: 'LIFE THE GAME', schemaVersion: SCHEMA_VERSION,
       creado: d.creado || isoAhora(), actualizado: d.actualizado || isoAhora(),
@@ -982,7 +1054,12 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       habitos,
       marcas,
       registros,
+      ventas,
+      gastos,
+      checho,
       ajustes: {
+        privado: !!aj.privado,
+        dinero,
         tema: ['auto', 'claro', 'oscuro'].includes(aj.tema) ? aj.tema : 'auto',
         nombre: (String(aj.nombre || 'Tete').trim().slice(0, 30)) || 'Tete',
         ultimoRespaldo: aj.ultimoRespaldo || null,
@@ -1083,6 +1160,12 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     toast(`Estado: ${estadoDe(id).nombre}`, null);
   }
   function estadoDe(id) { return ESTADOS.find(e => e.id === id) || ESTADOS[0]; }
+  // Lo que se ve en pantalla: en modo privado, un estado privado se muestra como «Privado» y el avatar descansa.
+  function estadoVisible() {
+    const e = estadoDe(datos.ajustes.estadoAvatar.id);
+    return e.privado && datos.ajustes.privado ? { id: 'descanso', nombre: 'Privado', c: '#8a8a94', burbuja: '…' } : e;
+  }
+  function estadosVisibles() { return ESTADOS.filter(e => !(e.privado && datos.ajustes.privado)); }
   function horaDeISO(iso) { const p = partesTJ(new Date(iso)); return `${String(Number(p.hour) % 24).padStart(2, '0')}:${p.minute}`; }
   function rangoHora(it) { return it.hora ? (it.horaFin ? `${it.hora}–${it.horaFin}` : it.hora) : null; }
 
@@ -1250,7 +1333,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   }
 
   /* ===== Estado de la interfaz ===== */
-  const S = { vista: 'inicio', mes: ahora().fecha.slice(0, 7), dia: ahora().fecha, editId: null, detId: null, mtab: 'hoy', aview: 'mes', fechaHoy: ahora().fecha, sesId: null, sesModo: null };
+  const S = { vista: 'inicio', mes: ahora().fecha.slice(0, 7), dia: ahora().fecha, editId: null, detId: null, mtab: 'hoy', aview: 'mes', fechaHoy: ahora().fecha, sesId: null, sesModo: null, dper: 'hoy', din: null };
 
   function ordenar(a, b) {
     if (!a.hora && b.hora) return -1;
@@ -1310,7 +1393,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     const lunes = lunesDe(hoy), domingo = sumarDias(lunes, 6);
     const semana = datos.items.filter(i => i.esMision && i.estado !== 'cancelada' && i.fecha >= lunes && i.fecha <= domingo);
     const semHechas = semana.filter(i => i.estado === 'hecha').length;
-    const est = estadoDe(datos.ajustes.estadoAvatar.id);
+    const est = estadoVisible();
     const desde = datos.ajustes.estadoAvatar.desde;
     const pct = (a, b) => b ? (a / b * 100).toFixed(0) : 0;
     const lista = [...pend, ...hechas];
@@ -1334,7 +1417,11 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
             ? `<button class="mstat" data-act="registro" aria-label="Energía ${r.energia} de 5. Cambiar registro"><span class="l">Energía <b>${r.energia}/5</b></span><span class="t"><i style="width:${r.energia * 20}%"></i></span></button>`
             : `<button class="mstat" data-act="registro"><span class="l">Energía</span><span class="sd link">${r ? 'Falta tu energía' : 'Registrar cómo amaneciste'}</span></button>`;
           const ha = hs.length ? `<button class="mstat" data-act="ver-habitos" aria-label="Hábitos de hoy ${hh} de ${hs.length}"><span class="l">Hábitos <b>${hh}/${hs.length}</b></span><span class="t"><i style="width:${pct(hh, hs.length)}%"></i></span></button>` : '';
-          return en + ha;
+          // Dinero de hoy: solo cuando ya registras dinero. Un pedido sin pagar no cuenta.
+          const hayLana = datos.ventas.length || datos.gastos.length;
+          const rh = hayLana ? resumenDinero(hoy, hoy) : null;
+          const di = rh ? `<button class="mstat" data-act="ir" data-vista="dinero" aria-label="Te quedó hoy ${datos.ajustes.privado ? '(oculto)' : pesos(rh.quedo)}. Ver Dinero"><span class="l">Lana <b>${M(rh.quedo)}</b></span></button>` : '';
+          return en + ha + di;
         })()}
       </div>
       <p class="escena-nota">Escena provisional · avatar 3D en camino</p>
@@ -1346,6 +1433,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
         ${lista.length > MAX ? `<button class="pm-link" data-act="ir" data-vista="misiones">Ver ${lista.length - MAX} más</button>` : ''}
         ${atr ? `<button class="pm-link" data-act="ver-atrasadas">${atr} atrasada${atr === 1 ? '' : 's'} · decidir qué hago</button>` : ''}
         ${ahora().hora >= 18 ? `<button class="pm-link" data-act="cierre">${datos.cierres.some(c => c.fecha === hoy) ? 'Día cerrado · revisar' : 'Cierre del día ›'}</button>` : ''}
+        ${tocaRespaldo() ? `<button class="pm-link" data-act="respaldar">⚠ ${diasSinRespaldo() === null ? 'Nunca has respaldado' : `${diasSinRespaldo()} días sin respaldo`} · respaldar</button>` : ''}
         <button class="pm-add" data-act="nuevo">+ Agregar misión</button>
       </div>
       ${sig ? `<button class="sig-chip" data-id="${esc(sig.id)}" data-act="detalle"><span class="hh">${sig.hora}</span><span class="tt"><b>${esc(sig.titulo)}</b><small>Siguiente · ${textoFalta(sig.hora)}</small></span></button>` : ''}`;
@@ -1483,6 +1571,280 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       ${cuerpo}`;
   }
 
+  /* ===== Dinero: ventas, gastos y cuenta con Checho =====
+     Nunca da XP. Un pedido no pagado no cuenta como ingreso ni como pieza vendida hasta que marques «Ya pagó». */
+  const fmtMX = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2, minimumFractionDigits: 0 });
+  function pesos(n) { const r = Math.round(n * 100) / 100; return (r < 0 ? '−$' : '$') + fmtMX.format(Math.abs(r)); }
+  function M(n) { return datos.ajustes.privado ? '$ •••' : pesos(n); } // cantidades en pantalla (se ocultan en modo privado)
+  function numero(x) { const s = String(x == null ? '' : x).replace(/[$,\s]/g, ''); if (!s) return null; const n = Number(s); return isFinite(n) ? n : NaN; }
+  function finDeMes(ym) { const d = aUTC(ym + '-01'); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return aClave(d); }
+  function rangoDinero(p) {
+    const h = ahora().fecha;
+    if (p === 'semana') { const l = lunesDe(h); return [l, sumarDias(l, 6)]; }
+    if (p === 'mes') { const m = h.slice(0, 7); return [m + '-01', finDeMes(m)]; }
+    return [h, h];
+  }
+  const totalVenta = v => v.precio * v.piezas;
+  function resumenDinero(desde, hasta) {
+    const en = x => x.fecha >= desde && x.fecha <= hasta;
+    const cob = datos.ventas.filter(v => en(v) && v.pagado);
+    const ingreso = cob.reduce((s, v) => s + totalVenta(v), 0);
+    const costo = cob.reduce((s, v) => s + v.costo * v.piezas, 0);
+    const gs = datos.gastos.filter(en);
+    const gastos = gs.reduce((s, g) => s + g.monto, 0);
+    const fijosPagados = gs.filter(g => CAT_FIJOS.includes(g.cat)).reduce((s, g) => s + g.monto, 0);
+    const pz = t => cob.filter(v => v.tipo === t).reduce((s, v) => s + v.piezas, 0);
+    return { ingreso, costo, ganancia: ingreso - costo, gastos, fijosPagados, quedo: ingreso - costo - gastos, piezasCliente: pz('cliente'), piezasVendedor: pz('vendedor') };
+  }
+  function porCobrar() { return datos.ventas.filter(v => !v.pagado).sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0); }
+  function cuentaChecho() {
+    const llevo = datos.checho.filter(c => c.tipo === 'llevo');
+    const pagos = datos.checho.filter(c => c.tipo === 'pago');
+    const debe = llevo.reduce((s, c) => s + c.monto, 0) - pagos.reduce((s, c) => s + c.monto, 0);
+    const piezas = llevo.reduce((s, c) => s + c.piezas, 0);
+    const vendidas = datos.ventas.filter(v => v.pagado).reduce((s, v) => s + v.piezas, 0);
+    const apartadas = datos.ventas.filter(v => !v.pagado).reduce((s, v) => s + v.piezas, 0);
+    return { debe, hay: llevo.length > 0, enMano: piezas - vendidas, apartadas };
+  }
+  function nombreCatG(id) { const c = CAT_GASTO.find(x => x.id === id); return c ? c.nombre : 'Otros'; }
+  function filaMov(k, o) {
+    let ic, cls, t, sub, mt;
+    if (k === 'venta') {
+      ic = '+'; cls = 'v'; t = `${o.piezas > 1 ? o.piezas + '× ' : ''}${esc(o.modelo)}`;
+      sub = `${o.tipo === 'vendedor' ? 'A vendedor' : 'A cliente'}${o.quien ? ' · ' + esc(o.quien) : ''} · ${o.pago === 'transferencia' ? 'Transferencia' : 'Efectivo'}`;
+      mt = o.pagado ? M(totalVenta(o)) : `<span class="pend">${M(totalVenta(o))}<br><small>sin pagar</small></span>`;
+    } else if (k === 'gasto') {
+      ic = '−'; cls = 'g'; t = esc(nombreCatG(o.cat)); sub = o.nota ? esc(o.nota) : 'Gasto'; mt = '−' + M(o.monto);
+    } else {
+      ic = 'C'; cls = 'c'; t = o.tipo === 'llevo' ? `Me llevé ${o.piezas} pieza${o.piezas === 1 ? '' : 's'}` : 'Le pagué a Checho';
+      sub = `Cuenta con Checho${o.nota ? ' · ' + esc(o.nota) : ''}`; mt = M(o.monto);
+    }
+    return `<button class="dn-mov" data-act="dn-editar" data-k="${k}" data-dn="${esc(o.id)}"><span class="ic ${cls}">${ic}</span><span class="tx"><b>${t}</b><small>${sub} · ${esc(etiquetaDia(o.fecha))}</small></span><span class="mt">${mt}</span></button>`;
+  }
+  function renderDinero() {
+    const [a, z] = rangoDinero(S.dper);
+    const r = resumenDinero(a, z);
+    const pc = porCobrar();
+    const pcTot = pc.reduce((s, v) => s + totalVenta(v), 0);
+    const ch = cuentaChecho();
+    const dj = datos.ajustes.dinero;
+    const etq = { hoy: 'Hoy', semana: 'Esta semana', mes: 'Este mes' }[S.dper];
+    const en = x => x.fecha >= a && x.fecha <= z;
+    const movs = [
+      ...datos.ventas.filter(en).map(o => ({ k: 'venta', o })),
+      ...datos.gastos.filter(en).map(o => ({ k: 'gasto', o })),
+      ...datos.checho.filter(en).map(o => ({ k: 'checho', o }))
+    ].sort((x, y) => x.o.fecha !== y.o.fecha ? (x.o.fecha < y.o.fecha ? 1 : -1) : (x.o.creadoEn < y.o.creadoEn ? 1 : -1));
+    const MAXM = 40;
+    const falta = Math.max(0, dj.fijosMes - r.fijosPagados);
+    const piezasTxt = r.piezasCliente + r.piezasVendedor ? `${r.piezasCliente} a clientes · ${r.piezasVendedor} a vendedores` : 'Sin ventas cobradas';
+    document.getElementById('v-dinero').innerHTML = `
+      <div><p class="eyebrow">Dinero</p><h1 style="margin-top:4px">Tu lana</h1></div>
+      <div class="seg" role="group" aria-label="Periodo">
+        <button data-act="dper" data-p="hoy" aria-pressed="${S.dper === 'hoy'}">Hoy</button>
+        <button data-act="dper" data-p="semana" aria-pressed="${S.dper === 'semana'}">Semana</button>
+        <button data-act="dper" data-p="mes" aria-pressed="${S.dper === 'mes'}">Mes</button>
+      </div>
+      <div class="dn-acc">
+        <button class="btn primary" data-act="dn-nuevo" data-k="venta">+ Venta</button>
+        <button class="btn" data-act="dn-nuevo" data-k="gasto">+ Gasto</button>
+        <button class="btn" data-act="dn-nuevo" data-k="checho">Checho</button>
+      </div>
+      <div class="sec"><div class="sec-head"><h2>${etq}</h2><span class="count">${piezasTxt}</span></div>
+        <div class="panel dn-res">
+          <span>Cobrado</span><b>${M(r.ingreso)}</b>
+          <span>Costo de los perfumes</span><b>${r.costo ? '−' : ''}${M(r.costo)}</b>
+          <span>Ganancia</span><b>${M(r.ganancia)}</b>
+          <span>Gastos</span><b>${r.gastos ? '−' : ''}${M(r.gastos)}</b>
+          <span class="tot">Te quedó</span><b class="tot${r.quedo < 0 ? ' neg' : ''}">${M(r.quedo)}</b>
+        </div>
+        ${S.dper === 'mes' ? `<div class="panel dn-res">
+          <span>Fijos del mes (coche y suscripciones)</span><b>${M(dj.fijosMes)}</b>
+          <span>Ya pagaste</span><b>${M(r.fijosPagados)}</b>
+          <span>Te falta apartar</span><b>${M(falta)}</b>
+          <span class="tot">Libre de verdad</span><b class="tot${r.quedo - falta < 0 ? ' neg' : ''}">${M(r.quedo - falta)}</b>
+        </div>
+        <p class="hint">«Libre de verdad» es lo que te quedó menos lo que todavía tienes que apartar para tus fijos. Registra la mensualidad del coche y las suscripciones como gastos cuando las pagues.</p>` : ''}
+      </div>
+      <div class="sec"><div class="sec-head"><h2>Por cobrar</h2><span class="count">${pc.length ? `${pc.length} · ${M(pcTot)}` : ''}</span></div>
+        ${pc.length ? `<div class="list">${pc.map(v => `<div class="dn-pend">${filaMov('venta', v)}<button class="btn ok" data-act="dn-pagado" data-dn="${esc(v.id)}">Ya pagó</button></div>`).join('')}</div><p class="hint">No cuentan como ingreso hasta que toques «Ya pagó».</p>` : '<div class="empty-state"><span>Nadie te debe.</span></div>'}
+      </div>
+      <div class="sec"><div class="sec-head"><h2>Cuenta con Checho</h2></div>
+        <div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+          <div class="stat"><b>${M(Math.abs(ch.debe))}</b><span>${ch.debe < 0 ? 'Saldo a tu favor' : 'Le debes'}</span></div>
+          <div class="stat"><b>${ch.hay ? ch.enMano : '—'}</b><span>Piezas en mano${ch.apartadas ? ` · ${ch.apartadas} sin pagar` : ''}</span></div>
+        </div>
+        ${!ch.hay ? '<p class="hint">Toca «Checho» y registra las piezas que te llevas y lo que le pagas. Así sabes cuánto le debes y cuántas te quedan.</p>' : ch.enMano < 0 ? '<p class="hint">Te salen piezas negativas: registra en «Checho» las piezas que te llevaste antes.</p>' : ''}
+      </div>
+      <div class="sec"><div class="sec-head"><h2>Movimientos · ${etq.toLowerCase()}</h2><span class="count">${movs.length}</span></div>
+        ${movs.length ? `<div class="list">${movs.slice(0, MAXM).map(m => filaMov(m.k, m.o)).join('')}</div>${movs.length > MAXM ? `<p class="hint">Se muestran los ${MAXM} más recientes.</p>` : ''}` : `<div class="empty-state"><span>Sin movimientos ${etq.toLowerCase()}.</span><span class="hint">Registra cada venta y cada gasto al momento: toma 10 segundos.</span></div>`}
+      </div>
+      <details class="mas sec"><summary>Precios por defecto y fijos</summary>
+        <div class="panel">
+          <div class="dn-grid2">
+            <label class="field"><span class="lbl">Costo por pieza</span><input class="num-input" id="dj-costo" inputmode="decimal" value="${dj.costo}"></label>
+            <label class="field"><span class="lbl">Precio a vendedor</span><input class="num-input" id="dj-precioVendedor" inputmode="decimal" value="${dj.precioVendedor}"></label>
+            <label class="field"><span class="lbl">Precio a cliente</span><input class="num-input" id="dj-precioCliente" inputmode="decimal" value="${dj.precioCliente}"></label>
+            <label class="field"><span class="lbl">Fijos del mes</span><input class="num-input" id="dj-fijosMes" inputmode="decimal" value="${dj.fijosMes}"></label>
+          </div>
+          <p class="form-err" id="dj-err" hidden></p>
+          <div class="btns"><button class="btn primary" data-act="dj-guardar">Guardar</button></div>
+          <p>Solo llenan el formulario: en cada venta puedes poner otro precio. Cambiarlos no modifica ventas ya registradas.</p>
+        </div>
+      </details>
+      <div class="panel">
+        <p><strong>Modo privado ${datos.ajustes.privado ? 'prendido' : 'apagado'}.</strong> Oculta las cantidades de dinero y el estado Puff. También lo prendes y apagas con el botón de arriba a la derecha.</p>
+        <div class="btns"><button class="btn" data-act="privado">${datos.ajustes.privado ? 'Mostrar todo' : 'Ocultar cantidades'}</button></div>
+      </div>
+      <p class="hint">Un pedido sin pagar no cuenta como ingreso ni como pieza vendida. El dinero nunca da XP. Tus datos se quedan en este teléfono y van en tu respaldo.</p>`;
+  }
+
+  // Formulario de venta, gasto o movimiento con Checho
+  function buscarDin(k, id) { return (k === 'venta' ? datos.ventas : k === 'gasto' ? datos.gastos : datos.checho).find(x => x.id === id) || null; }
+  function abrirDin(k, id) {
+    const dj = datos.ajustes.dinero, hoy = ahora().fecha;
+    const o = id ? buscarDin(k, id) : null;
+    if (id && !o) return;
+    if (k === 'venta') S.din = o ? { k, id, fecha: o.fecha, modelo: o.modelo, piezas: o.piezas, tipo: o.tipo, quien: o.quien, precio: o.precio, costo: o.costo, pago: o.pago, pagado: o.pagado, nota: o.nota }
+      : { k, id: null, fecha: hoy, modelo: '', piezas: 1, tipo: 'cliente', quien: '', precio: dj.precioCliente, costo: dj.costo, pago: 'efectivo', pagado: true, nota: '' };
+    else if (k === 'gasto') S.din = o ? { k, id, fecha: o.fecha, monto: o.monto, cat: o.cat, nota: o.nota } : { k, id: null, fecha: hoy, monto: '', cat: 'comida', nota: '' };
+    else S.din = o ? { k, id, fecha: o.fecha, ctipo: o.tipo, piezas: o.piezas || 1, monto: o.monto, nota: o.nota, auto: false }
+      : { k, id: null, fecha: hoy, ctipo: 'llevo', piezas: 1, monto: dj.costo, nota: '', auto: true };
+    pintarDinForm();
+    abrirHoja('sheet-dinero');
+    document.getElementById('sheet-dinero').scrollTop = 0;
+    if (!id) setTimeout(() => { const f = document.getElementById(k === 'venta' ? 'dn-modelo' : k === 'gasto' ? 'dn-monto' : null); if (f) f.focus(); }, 60);
+  }
+  function leerDinForm() {
+    const D = S.din; if (!D) return;
+    const v = id => { const el = document.getElementById(id); return el ? el.value : undefined; };
+    if (v('dn-fecha') !== undefined && reFecha.test(v('dn-fecha'))) D.fecha = v('dn-fecha');
+    if (v('dn-nota') !== undefined) D.nota = v('dn-nota');
+    if (D.k === 'venta') { D.modelo = v('dn-modelo'); D.quien = v('dn-quien'); D.precio = v('dn-precio'); D.costo = v('dn-costo'); }
+    else if (D.k === 'gasto') D.monto = v('dn-monto');
+    else { const m = v('dn-monto'); if (m !== undefined && String(m) !== String(D.monto)) { D.monto = m; D.auto = false; } }
+  }
+  function chipsDin(campo, ops) { return `<div class="chips" role="group">${ops.map(([val, txt]) => `<button type="button" class="chip" data-act="dn-set" data-campo="${campo}" data-v="${val}" aria-pressed="${String(S.din[campo]) === String(val)}">${txt}</button>`).join('')}</div>`; }
+  function textoCalc() {
+    const D = S.din;
+    if (D.k !== 'venta') return '';
+    const p = numero(D.precio), c = numero(D.costo), n = D.piezas;
+    if (!(p >= 0) || !(c >= 0)) return 'Pon el precio y el costo.';
+    return `Total <b>${pesos(p * n)}</b> · Ganancia <b>${pesos((p - c) * n)}</b>${D.pagado ? '' : ' · no cuenta hasta que te paguen'}`;
+  }
+  function pintarDinForm() {
+    const D = S.din; if (!D) return;
+    const hoy = ahora().fecha, ayer = sumarDias(hoy, -1);
+    const titulo = { venta: D.id ? 'Editar venta' : 'Nueva venta', gasto: D.id ? 'Editar gasto' : 'Nuevo gasto', checho: D.id ? 'Editar movimiento' : 'Cuenta con Checho' }[D.k];
+    const modelos = [...new Set([...datos.ventas].reverse().map(v => v.modelo))].slice(0, 40);
+    const fecha = `<div class="field"><span class="lbl">Día</span><div class="chips">
+        <button type="button" class="chip" data-act="dn-fecha" data-f="${hoy}" aria-pressed="${D.fecha === hoy}">Hoy</button>
+        <button type="button" class="chip" data-act="dn-fecha" data-f="${ayer}" aria-pressed="${D.fecha === ayer}">Ayer</button>
+        <input type="date" id="dn-fecha" class="chip-input" value="${D.fecha}" max="${hoy}" aria-label="Fecha"></div></div>`;
+    let cuerpo = '';
+    if (D.k === 'venta') cuerpo = `
+      <input id="dn-modelo" class="big-input" list="dn-modelos" placeholder="¿Qué perfume? (ej. YSL Y)" maxlength="60" value="${esc(D.modelo)}" aria-label="Perfume" enterkeyhint="next">
+      <datalist id="dn-modelos">${modelos.map(m => `<option value="${esc(m)}">`).join('')}</datalist>
+      <div class="field"><span class="lbl">A quién</span>${chipsDin('tipo', [['cliente', 'Cliente final'], ['vendedor', 'A mi vendedor']])}</div>
+      <div class="field"><span class="lbl">Piezas</span><div class="chips"><button type="button" class="chip" data-act="dn-pz" data-d="-1" aria-label="Una menos">−</button><span class="chip" style="display:grid;place-items:center;min-width:56px;font-size:18px" aria-live="polite">${D.piezas}</span><button type="button" class="chip" data-act="dn-pz" data-d="1" aria-label="Una más">+</button></div></div>
+      <div class="dn-grid2">
+        <label class="field"><span class="lbl">Precio por pieza</span><input id="dn-precio" class="num-input" inputmode="decimal" value="${esc(D.precio)}"></label>
+        <label class="field"><span class="lbl">Tu costo por pieza</span><input id="dn-costo" class="num-input" inputmode="decimal" value="${esc(D.costo)}"></label>
+      </div>
+      <p class="dn-calc" id="dn-calc">${textoCalc()}</p>
+      <div class="field"><span class="lbl">¿Ya te pagó?</span>${chipsDin('pagado', [['true', 'Sí, ya cobré'], ['false', 'Todavía no']])}</div>
+      <div class="field"><span class="lbl">Cómo pagó</span>${chipsDin('pago', [['efectivo', 'Efectivo'], ['transferencia', 'Transferencia']])}</div>
+      ${fecha}
+      <details class="mas"${D.quien || D.nota ? ' open' : ''}><summary>Más (opcional)</summary>
+        <div class="field"><label class="lbl" for="dn-quien">Nombre del cliente o vendedor</label><input id="dn-quien" class="txt-input" maxlength="40" value="${esc(D.quien)}"></div>
+        <div class="field"><label class="lbl" for="dn-nota">Nota</label><input id="dn-nota" class="txt-input" maxlength="300" value="${esc(D.nota)}"></div>
+      </details>`;
+    else if (D.k === 'gasto') cuerpo = `
+      <label class="field"><span class="lbl">¿Cuánto?</span><input id="dn-monto" class="num-input" inputmode="decimal" placeholder="$0" value="${esc(D.monto)}" style="font-size:24px;height:56px"></label>
+      <div class="field"><span class="lbl">En qué</span>${chipsDin('cat', CAT_GASTO.map(c => [c.id, c.nombre]))}</div>
+      ${fecha}
+      <div class="field"><label class="lbl" for="dn-nota">Nota (opcional)</label><input id="dn-nota" class="txt-input" maxlength="120" value="${esc(D.nota)}" placeholder="Ej. café con Checho"></div>`;
+    else cuerpo = `
+      <div class="field"><span class="lbl">Qué pasó</span>${chipsDin('ctipo', [['llevo', 'Me llevé piezas'], ['pago', 'Le pagué']])}</div>
+      ${D.ctipo === 'llevo' ? `<div class="field"><span class="lbl">Piezas</span><div class="chips"><button type="button" class="chip" data-act="dn-pz" data-d="-1" aria-label="Una menos">−</button><span class="chip" style="display:grid;place-items:center;min-width:56px;font-size:18px">${D.piezas}</span><button type="button" class="chip" data-act="dn-pz" data-d="1" aria-label="Una más">+</button><button type="button" class="chip" data-act="dn-pz" data-d="5">+5</button></div></div>` : ''}
+      <label class="field"><span class="lbl">${D.ctipo === 'llevo' ? 'Lo que le vas a deber' : '¿Cuánto le pagaste?'}</span><input id="dn-monto" class="num-input" inputmode="decimal" value="${esc(D.monto)}"></label>
+      ${D.ctipo === 'llevo' ? `<p class="hint">Se calcula con tu costo de ${pesos(datos.ajustes.dinero.costo)} por pieza. Puedes cambiarlo.</p>` : ''}
+      ${fecha}
+      <div class="field"><label class="lbl" for="dn-nota">Nota (opcional)</label><input id="dn-nota" class="txt-input" maxlength="120" value="${esc(D.nota)}"></div>`;
+    document.getElementById('dn-body').innerHTML = `
+      <div class="grab"></div>
+      <div class="sheet-head"><h3 id="dn-h">${titulo}</h3><button type="button" class="ghost" data-act="dn-cerrar">Cerrar</button></div>
+      ${cuerpo}
+      <p class="form-err" id="dn-err" hidden></p>
+      <div class="sheet-actions">${D.id ? '<button type="button" class="btn danger" data-act="dn-eliminar">Eliminar</button>' : ''}<button type="button" class="btn primary grande" data-act="dn-guardar" style="flex:1">${D.id ? 'Guardar' : 'Registrar'}</button></div>`;
+  }
+  function errorDin(msg) { const e = document.getElementById('dn-err'); e.textContent = msg; e.hidden = false; }
+  function guardarDin() {
+    leerDinForm();
+    const D = S.din; if (!D) return;
+    if (!reFecha.test(D.fecha) || D.fecha > ahora().fecha) return errorDin('Elige un día de hoy o antes.');
+    const t = isoAhora();
+    let lista, reg, msg;
+    if (D.k === 'venta') {
+      const precio = numero(D.precio), costo = numero(D.costo);
+      if (!(precio > 0)) return errorDin('Pon el precio por pieza.');
+      if (!(costo >= 0)) return errorDin('Pon tu costo por pieza (puede ser 0).');
+      const previo = D.id ? buscarDin('venta', D.id) : null;
+      reg = { id: D.id || uid(), fecha: D.fecha, modelo: String(D.modelo || '').trim().slice(0, 60) || 'Perfume', piezas: D.piezas, tipo: D.tipo, quien: String(D.quien || '').trim().slice(0, 40),
+        precio: Math.round(precio * 100) / 100, costo: Math.round(costo * 100) / 100, pago: D.pago, pagado: D.pagado,
+        pagadoEn: D.pagado ? (previo && previo.pagadoEn ? previo.pagadoEn : t) : null, nota: String(D.nota || '').trim().slice(0, 300), creadoEn: previo ? previo.creadoEn : t };
+      lista = 'ventas'; msg = D.pagado ? `Venta registrada · ganancia ${pesos((reg.precio - reg.costo) * reg.piezas)}` : 'Venta guardada sin pagar · no cuenta hasta que te paguen';
+    } else if (D.k === 'gasto') {
+      const monto = numero(D.monto);
+      if (!(monto > 0)) return errorDin('Pon cuánto gastaste.');
+      const previo = D.id ? buscarDin('gasto', D.id) : null;
+      reg = { id: D.id || uid(), fecha: D.fecha, monto: Math.round(monto * 100) / 100, cat: D.cat, nota: String(D.nota || '').trim().slice(0, 120), creadoEn: previo ? previo.creadoEn : t };
+      lista = 'gastos'; msg = `Gasto registrado · ${pesos(reg.monto)}`;
+    } else {
+      const monto = numero(D.monto);
+      if (D.ctipo === 'llevo' && !(monto >= 0)) return errorDin('Pon cuánto le vas a deber (puede ser 0).');
+      if (D.ctipo === 'pago' && !(monto > 0)) return errorDin('Pon cuánto le pagaste.');
+      const previo = D.id ? buscarDin('checho', D.id) : null;
+      reg = { id: D.id || uid(), fecha: D.fecha, tipo: D.ctipo, piezas: D.ctipo === 'llevo' ? D.piezas : 0, monto: Math.round(monto * 100) / 100, nota: String(D.nota || '').trim().slice(0, 120), creadoEn: previo ? previo.creadoEn : t };
+      lista = 'checho'; msg = D.ctipo === 'llevo' ? `Registrado · te llevaste ${reg.piezas} pieza${reg.piezas === 1 ? '' : 's'}` : `Pago a Checho registrado · ${pesos(reg.monto)}`;
+    }
+    const arr = datos[lista];
+    const i = arr.findIndex(x => x.id === reg.id);
+    if (i >= 0) arr[i] = reg; else arr.push(reg);
+    guardar();
+    cerrarHoja('sheet-dinero'); S.din = null;
+    render();
+    toast(D.id ? 'Cambios guardados' : msg, null);
+  }
+  async function eliminarDin() {
+    const D = S.din; if (!D || !D.id) return;
+    const lista = D.k === 'venta' ? 'ventas' : D.k === 'gasto' ? 'gastos' : 'checho';
+    const ok = await confirmar('¿Eliminar este movimiento?', 'Se borra de tus cuentas. No se puede deshacer, salvo con un respaldo o una copia automática.', 'Eliminar');
+    if (!ok) return;
+    datos[lista] = datos[lista].filter(x => x.id !== D.id);
+    guardar(); cerrarHoja('sheet-dinero'); S.din = null; render();
+    toast('Movimiento eliminado', null);
+  }
+  function marcarPagado(id) {
+    const v = datos.ventas.find(x => x.id === id); if (!v || v.pagado) return;
+    v.pagado = true; v.pagadoEn = isoAhora(); guardar(); render();
+    toast(`Cobrado · ${pesos(totalVenta(v))}`, () => { v.pagado = false; v.pagadoEn = null; guardar(); render(); });
+  }
+  function guardarPreciosDinero() {
+    const err = document.getElementById('dj-err'); err.hidden = true;
+    const nuevo = {};
+    for (const k in DINERO_DEF) {
+      const n = numero(document.getElementById('dj-' + k).value);
+      if (!(n >= 0) || n > 10000000) { err.textContent = 'Revisa los números: deben ser 0 o más.'; err.hidden = false; return; }
+      nuevo[k] = Math.round(n * 100) / 100;
+    }
+    datos.ajustes.dinero = nuevo; guardar(); render(); toast('Precios guardados', null);
+  }
+  function cambiarPrivado() {
+    datos.ajustes.privado = !datos.ajustes.privado; guardar(); render();
+    toast(datos.ajustes.privado ? 'Modo privado: cantidades y estados privados ocultos' : 'Modo privado apagado', null);
+  }
+
   /* ===== Perfil (progreso + ajustes) ===== */
   let exportTxt = '';
   function renderPerfil() {
@@ -1587,7 +1949,9 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       </div>
       <div class="sec"><h2>Respaldo</h2>
         <div class="panel">
-          <div class="btns"><button class="btn primary" data-act="exportar">Exportar respaldo</button></div>
+          <p><strong>Guarda tu respaldo fuera del teléfono.</strong> Toca el botón y en la hoja de Compartir elige «Guardar en Archivos» → iCloud Drive. Así, si pierdes o cambias el iPhone, recuperas todo. Incluye tus misiones, hábitos y dinero.</p>
+          <div class="btns"><button class="btn primary" data-act="respaldar">Guardar respaldo en Archivos / iCloud</button><button class="btn" data-act="exportar">Descargar archivo</button></div>
+          <p class="hint">Al cerrar el día te lo ofrece solo. Si pasan ${DIAS_AVISO_RESPALDO} días sin respaldo, te avisa en Inicio.</p>
           <div id="exp-zona" ${exportTxt ? '' : 'hidden'}>
             <p style="margin-bottom:8px">Si no se descargó un archivo, copia este texto y guárdalo en Notas o en tu correo.</p>
             <textarea class="code" id="exp-txt" readonly>${esc(exportTxt)}</textarea>
@@ -1601,6 +1965,13 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
           <p class="form-err" id="imp-err" hidden></p>
           <div class="btns"><button class="btn primary" data-act="importar">Importar respaldo</button>${hayPrevio ? '<button class="btn" data-act="restaurar-previo">Volver a los datos anteriores</button>' : ''}</div>
         </div>
+        ${(() => {
+          const cs = clavesCopias().map(k => k.slice(COPIA_KEY.length));
+          return `<div class="panel">
+            <p><strong>Copias automáticas en este teléfono</strong>. Cada día que abres LIFE se guarda una copia de cómo empezó tu día (las últimas ${MAX_COPIAS}). Sirven para deshacer un error, pero <strong>no</strong> te salvan si pierdes el teléfono: para eso es el respaldo de arriba.</p>
+            ${cs.length ? `<ul class="list hist">${cs.map(f => `<li><span class="cap">${esc(etiquetaDia(f))} · ${esc(fechaCorta(f))}</span><button class="btn" style="min-height:36px" data-act="copia-volver" data-fecha="${f}">Volver a esta</button></li>`).join('')}</ul>` : '<p class="hint">Todavía no hay copias. La primera se guarda la próxima vez que abras la app.</p>'}
+          </div>`;
+        })()}
       </div>
       <div class="sec"><h2>Ejemplos ficticios</h2>
         <div class="panel">
@@ -1643,9 +2014,15 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     document.getElementById('hud-lvl').setAttribute('aria-label', `${datos.ajustes.nombre}, nivel ${nv.nivel}, ${nv.actual} de ${nv.requerido} XP. Ver perfil`);
     const d = aUTC(n.fecha);
     document.getElementById('hud-reloj').textContent = `${DIAS_CORTOS[d.getUTCDay()]} ${d.getUTCDate()} ${MESES[d.getUTCMonth()].slice(0, 3).toUpperCase()} · ${n.hhmm}`;
+    const priv = datos.ajustes.privado;
+    document.documentElement.classList.toggle('privado', priv);
+    const pb = document.getElementById('hud-priv');
+    pb.textContent = priv ? '🔒 Privado' : 'Ocultar';
+    pb.setAttribute('aria-pressed', String(priv));
+    pb.setAttribute('aria-label', priv ? 'Modo privado prendido. Tocar para mostrar todo' : 'Ocultar estados privados y cantidades de dinero');
   }
-  const VISTAS = ['inicio', 'agenda', 'misiones', 'perfil'];
-  const ALIAS = { hoy: 'inicio', progreso: 'perfil', ajustes: 'perfil' };
+  const VISTAS = ['inicio', 'agenda', 'misiones', 'dinero', 'perfil'];
+  const ALIAS = { hoy: 'inicio', progreso: 'perfil', ajustes: 'perfil', lana: 'dinero' };
   function render() {
     aplicarTema();
     const enInicio = S.vista === 'inicio';
@@ -1659,6 +2036,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     if (enInicio) renderInicio();
     else if (S.vista === 'agenda') renderAgenda();
     else if (S.vista === 'misiones') renderMisiones();
+    else if (S.vista === 'dinero') renderDinero();
     else renderPerfil();
     if (S.detId && !document.getElementById('sheet-det').hidden) pintarDetalle();
   }
@@ -1726,7 +2104,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
 
   /* ===== Hojas ===== */
   function abrirHoja(id) { document.getElementById(id).hidden = false; document.getElementById('scrim').hidden = false; ajustarTeclado(); }
-  function hojasAbiertas() { return ['sheet-det', 'sheet-form', 'sheet-confirm', 'sheet-estado', 'sheet-cierre', 'sheet-sesion', 'sheet-registro', 'sheet-habitos'].filter(id => !document.getElementById(id).hidden); }
+  function hojasAbiertas() { return ['sheet-det', 'sheet-form', 'sheet-confirm', 'sheet-estado', 'sheet-cierre', 'sheet-sesion', 'sheet-registro', 'sheet-habitos', 'sheet-dinero'].filter(id => !document.getElementById(id).hidden); }
   function abrirEstado() {
     const actual = datos.ajustes.estadoAvatar.id;
     document.getElementById('est-ops').innerHTML = ESTADOS.map(e => `<button class="est-op" data-act="set-estado" data-estado="${e.id}" style="--c:${e.c}" aria-pressed="${e.id === actual}"><i></i>${e.nombre}</button>`).join('');
@@ -1819,8 +2197,10 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       <div class="sec"><div class="sec-head"><h2>Sesiones de hoy</h2></div>
         ${(() => { const [a, z] = limitesDia(hoy); const tt = totalesSesiones(a, z); const ks = TIPOS_SES.filter(x => tt[x.id]); return ks.length ? `<p class="hint" style="color:var(--ink)">${ks.map(x => `<strong>${x.nombre}</strong> ${duracion(tt[x.id])}`).join(' · ')}</p>` : '<p class="hint">Sin sesiones hoy.</p>'; })()}
       </div>
+      ${datos.ventas.length || datos.gastos.length ? (() => { const r = resumenDinero(hoy, hoy), pc = porCobrar().length; return `<div class="sec"><div class="sec-head"><h2>Dinero de hoy</h2></div>
+        <p class="hint" style="color:var(--ink)"><strong>${r.piezasCliente + r.piezasVendedor}</strong> pieza${r.piezasCliente + r.piezasVendedor === 1 ? '' : 's'} cobrada${r.piezasCliente + r.piezasVendedor === 1 ? '' : 's'} · ganancia <strong>${M(r.ganancia)}</strong> · gastos <strong>${M(r.gastos)}</strong> · te quedó <strong>${M(r.quedo)}</strong>${pc ? ` · ${pc} sin cobrar` : ''}</p></div>`; })() : ''}
       <div class="sec"><div class="sec-head"><h2>Tu tiempo hoy</h2></div>
-        ${t ? `<div class="bars">${ESTADOS.filter(e => t[e.id]).map(e => `<div class="bar-row" style="--c:${e.c};grid-template-columns:96px 1fr 74px"><span>${e.nombre}</span><span class="t"><i style="width:${(t[e.id] / maxT * 100).toFixed(0)}%"></i></span><b>${duracion(t[e.id])}</b></div>`).join('')}</div><p class="hint">Sale de los cambios de estado que marcaste en Inicio.</p>` : '<p class="hint">Sin datos: hoy no marcaste estados en Inicio.</p>'}
+        ${t ? `<div class="bars">${estadosVisibles().filter(e => t[e.id]).map(e => `<div class="bar-row" style="--c:${e.c};grid-template-columns:96px 1fr 74px"><span>${e.nombre}</span><span class="t"><i style="width:${(t[e.id] / maxT * 100).toFixed(0)}%"></i></span><b>${duracion(t[e.id])}</b></div>`).join('')}</div><p class="hint">Sale de los cambios de estado que marcaste en Inicio.</p>` : '<p class="hint">Sin datos: hoy no marcaste estados en Inicio.</p>'}
       </div>
       <div class="field"><label class="lbl" for="cierre-nota">¿Cómo te fue? (opcional)</label><textarea id="cierre-nota" class="notas" maxlength="1000" placeholder="Lo que salió bien, lo que se atoró…">${esc(notaViva !== null ? notaViva : previo ? previo.nota : '')}</textarea></div>
       <div class="sheet-actions"><button class="btn primary grande" data-act="cierre-guardar" style="flex:1">Cerrar el día</button></div>`;
@@ -1844,7 +2224,10 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     guardar();
     cerrarHoja('sheet-cierre');
     render();
-    toast(`Día cerrado${movidas ? ` · ${movidas} a mañana` : ''}`, null);
+    // Si no has respaldado hoy, ofrece guardar el respaldo en Archivos / iCloud con un toque.
+    const d = diasSinRespaldo();
+    const msg = `Día cerrado${movidas ? ` · ${movidas} a mañana` : ''}`;
+    if (d === null || d >= 1) toast(msg + ' · ¿Respaldar?', compartirRespaldo, 'Respaldar'); else toast(msg, null);
   }
 
   /* ===== Hábitos y registro rápido ===== */
@@ -2424,11 +2807,56 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   }
 
   /* ===== Respaldo ===== */
+  function nombreRespaldo() { return `life-the-game-respaldo-${ahora().fecha}.json`; }
+  function hayDatos() { return datos.items.length + datos.habitos.length + datos.ventas.length + datos.gastos.length + datos.checho.length > 0; }
+  function diasSinRespaldo() { const u = datos.ajustes.ultimoRespaldo; return u ? Math.floor((Date.now() - Date.parse(u)) / 86400000) : null; }
+  function tocaRespaldo() { const d = diasSinRespaldo(); return hayDatos() && (d === null || d >= DIAS_AVISO_RESPALDO); }
+  // Guardar en Archivos / iCloud Drive: abre la hoja de Compartir del iPhone con el archivo. Si no se puede, lo descarga.
+  async function compartirRespaldo() {
+    const txt = JSON.stringify(Object.assign({ exportadoEn: isoAhora() }, datos), null, 2);
+    let archivo = null;
+    try { archivo = new File([txt], nombreRespaldo(), { type: 'application/json' }); } catch (e) {}
+    if (archivo && navigator.canShare && navigator.canShare({ files: [archivo] })) {
+      try {
+        await navigator.share({ files: [archivo], title: 'Respaldo de LIFE' });
+        datos.ajustes.ultimoRespaldo = isoAhora(); guardar(); render();
+        toast('Respaldo guardado', null);
+      } catch (e) {
+        if (e && e.name !== 'AbortError') exportar(); // si falla compartir, se descarga
+      }
+      return;
+    }
+    exportar();
+  }
+  // Copias automáticas: una por día en este teléfono, se guardan las últimas 7. Sirven para deshacer un error, no si pierdes el teléfono.
+  function clavesCopias() {
+    const ks = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(COPIA_KEY) && reFecha.test(k.slice(COPIA_KEY.length))) ks.push(k); } } catch (e) {}
+    return ks.sort().reverse();
+  }
+  function copiaAutomatica() {
+    if (!hayDatos()) return;
+    const k = COPIA_KEY + ahora().fecha;
+    if (leerStorage(k)) return;
+    if (!escribirStorage(k, JSON.stringify(datos))) return;
+    for (const v of clavesCopias().slice(MAX_COPIAS)) { try { localStorage.removeItem(v); } catch (e) {} }
+  }
+  async function restaurarCopia(fecha) {
+    const raw = leerStorage(COPIA_KEY + fecha);
+    if (!raw) return;
+    let c;
+    try { c = migrar(JSON.parse(raw)); } catch (e) { toast('Esa copia está dañada', null); return; }
+    const ok = await confirmar(`¿Volver a como estaba tu LIFE el ${fechaCorta(fecha)}?`, 'Se pierde lo que registraste después de esa fecha. Lo actual se guarda como copia para «Volver a los datos anteriores».', 'Volver');
+    if (!ok) return;
+    escribirStorage(STORAGE_KEY + '.previo', JSON.stringify(datos));
+    datos = c; guardar(); render();
+    toast('Copia recuperada', null);
+  }
   function exportar() {
     datos.ajustes.ultimoRespaldo = isoAhora();
     guardar();
     exportTxt = JSON.stringify(Object.assign({ exportadoEn: isoAhora() }, datos), null, 2);
-    const nombre = `life-the-game-respaldo-${ahora().fecha}.json`;
+    const nombre = nombreRespaldo();
     try {
       const blob = new Blob([exportTxt], { type: 'application/json' });
       const a = document.createElement('a');
@@ -2476,7 +2904,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     if (!ok) return;
     escribirStorage(STORAGE_KEY + '.previo', JSON.stringify(datos));
     const aj = datos.ajustes;
-    datos = estadoVacio(); datos.ajustes.tema = aj.tema; datos.ajustes.nombre = aj.nombre; datos.ajustes.avisoMin = aj.avisoMin;
+    datos = estadoVacio(); datos.ajustes.tema = aj.tema; datos.ajustes.nombre = aj.nombre; datos.ajustes.avisoMin = aj.avisoMin; datos.ajustes.dinero = aj.dinero; datos.ajustes.privado = aj.privado;
     guardar(); render();
     toast('Datos borrados', null);
   }
@@ -2588,6 +3016,35 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       case 'guardar-nombre': { const v = (document.getElementById('p-nombre').value || '').trim().slice(0, 30); if (v) { datos.ajustes.nombre = v; guardar(); render(); toast('Nombre guardado', null); } break; }
       case 'tema': datos.ajustes.tema = b.dataset.tema; guardar(); render(); break;
       case 'exportar': exportar(); break;
+      case 'respaldar': compartirRespaldo(); break;
+      case 'privado': cambiarPrivado(); break;
+      case 'dper': S.dper = b.dataset.p; render(); break;
+      case 'dn-nuevo': abrirDin(b.dataset.k, null); break;
+      case 'dn-editar': abrirDin(b.dataset.k, b.dataset.dn); break;
+      case 'dn-pagado': marcarPagado(b.dataset.dn); break;
+      case 'dn-cerrar': cerrarHoja('sheet-dinero'); S.din = null; break;
+      case 'dn-guardar': guardarDin(); break;
+      case 'dn-eliminar': eliminarDin(); break;
+      case 'dj-guardar': guardarPreciosDinero(); break;
+      case 'dn-fecha': leerDinForm(); S.din.fecha = b.dataset.f; pintarDinForm(); break;
+      case 'dn-set': {
+        leerDinForm();
+        const D = S.din, c = b.dataset.campo; let v = b.dataset.v;
+        if (c === 'pagado') v = v === 'true';
+        if (c === 'tipo' && v !== D.tipo) { // si el precio era el de la otra opción, cámbialo al de esta
+          const dj = datos.ajustes.dinero, antes = D.tipo === 'vendedor' ? dj.precioVendedor : dj.precioCliente;
+          if (numero(D.precio) === antes || D.precio === '') D.precio = v === 'vendedor' ? dj.precioVendedor : dj.precioCliente;
+        }
+        if (c === 'ctipo' && v !== D.ctipo) { D.auto = v === 'llevo'; D.monto = v === 'llevo' ? D.piezas * datos.ajustes.dinero.costo : ''; }
+        D[c] = v; pintarDinForm(); break;
+      }
+      case 'dn-pz': {
+        leerDinForm();
+        const D = S.din; D.piezas = Math.max(1, Math.min(D.k === 'venta' ? 500 : 2000, D.piezas + Number(b.dataset.d)));
+        if (D.k === 'checho' && D.auto) D.monto = D.piezas * datos.ajustes.dinero.costo;
+        pintarDinForm(); break;
+      }
+      case 'copia-volver': restaurarCopia(b.dataset.fecha); break;
       case 'copiar': copiarExport(); break;
       case 'importar': importar(); break;
       case 'restaurar-previo': restaurarPrevio(); break;
@@ -2602,6 +3059,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     if (!document.getElementById('sheet-estado').hidden) { cerrarHoja('sheet-estado'); return; }
     if (!document.getElementById('sheet-registro').hidden) { cerrarHoja('sheet-registro'); return; }
     if (!document.getElementById('sheet-habitos').hidden) { cerrarHoja('sheet-habitos'); return; }
+    if (!document.getElementById('sheet-dinero').hidden) { cerrarHoja('sheet-dinero'); return; }
     if (!document.getElementById('sheet-cierre').hidden) { cerrarHoja('sheet-cierre'); return; }
     if (!document.getElementById('sheet-sesion').hidden) { cerrarHoja('sheet-sesion'); return; }
     cerrarHoja('sheet-det');
@@ -2612,6 +3070,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     else if (!document.getElementById('sheet-estado').hidden) cerrarHoja('sheet-estado');
     else if (!document.getElementById('sheet-registro').hidden) cerrarHoja('sheet-registro');
     else if (!document.getElementById('sheet-habitos').hidden) cerrarHoja('sheet-habitos');
+    else if (!document.getElementById('sheet-dinero').hidden) cerrarHoja('sheet-dinero');
     else if (!document.getElementById('sheet-cierre').hidden) cerrarHoja('sheet-cierre');
     else if (!document.getElementById('sheet-sesion').hidden) cerrarHoja('sheet-sesion');
     else if (!document.getElementById('sheet-form').hidden) cerrarForm();
@@ -2630,7 +3089,14 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     toast(`Misión agregada · Hoy${it.hora ? ' ' + it.hora : ''}`, null);
     const nuevo = document.getElementById('q-titulo'); if (nuevo) nuevo.focus();
   });
+  // Venta: actualiza el total y la ganancia mientras escribes (sin volver a pintar el formulario).
+  document.addEventListener('input', e => {
+    if (!S.din || S.din.k !== 'venta' || !['dn-precio', 'dn-costo'].includes(e.target.id)) return;
+    leerDinForm();
+    const c = document.getElementById('dn-calc'); if (c) c.innerHTML = textoCalc();
+  });
   document.addEventListener('change', e => {
+    if (e.target.id === 'dn-fecha' && S.din) { leerDinForm(); pintarDinForm(); return; }
     if (e.target.id !== 'imp-file') return;
     const f = e.target.files && e.target.files[0];
     if (!f) return;
@@ -2641,7 +3107,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   window.addEventListener('hashchange', () => ir(location.hash.slice(1), true));
   function tic() {
     const n = ahora();
-    if (n.fecha !== S.fechaHoy) { if (S.dia === S.fechaHoy) { S.dia = n.fecha; S.mes = n.fecha.slice(0, 7); } S.fechaHoy = n.fecha; }
+    if (n.fecha !== S.fechaHoy) { if (S.dia === S.fechaHoy) { S.dia = n.fecha; S.mes = n.fecha.slice(0, 7); } S.fechaHoy = n.fecha; copiaAutomatica(); }
     const ocupado = hojasAbiertas().length || (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName));
     if (!ocupado) render(); else { aplicarTema(); renderHud(); }
   }
@@ -2698,7 +3164,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
   /* ===== Avatar y habitación 3D en Inicio =====
      Se cargan después de pintar la app (no la frenan). Si el teléfono no soporta 3D o un archivo no carga,
      se queda el cuarto dibujado. Solo se anima con Inicio en pantalla, a 30 cuadros por segundo, para cuidar la batería. */
-  const POSE_DE_ESTADO = { chill: 'reposo', chambeando: 'sentado', descanso: 'descanso', comiendo: 'comiendo', ejercicio: 'ejercicio', dormir: 'dormir' };
+  const POSE_DE_ESTADO = { chill: 'reposo', chambeando: 'sentado', descanso: 'descanso', comiendo: 'comiendo', ejercicio: 'ejercicio', dormir: 'dormir', puff: 'fumando' };
   async function cargarAvatar3D() {
     if (modoApp() === 'marco') return; // el visor de claude.ai no deja cargar módulos aparte
     try {
@@ -2722,7 +3188,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
     const av = mod.crearAvatar(); scene.add(av.raiz);
     av.raiz.position.copy(cuarto.posAvatar); sombra.position.x = cuarto.posAvatar.x; sombra.position.z = cuarto.posAvatar.z;
     av.raiz.rotation.y = 0.25; // voltea un poco hacia el escritorio
-    av.poner(POSE_DE_ESTADO[datos.ajustes.estadoAvatar.id] || 'reposo');
+    av.poner(POSE_DE_ESTADO[estadoVisible().id] || 'reposo'); // en modo privado no enseña el estado privado
 
     // Encuadre: el avatar abajo a la izquierda (como en el dibujo) y el cuarto detrás.
     // A lo alto siempre se ven ~3.1 m a la distancia del avatar; en pantallas anchas se ve más cuarto a los lados.
@@ -2734,8 +3200,11 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
       const ancho = W / H > 0.75;
       // Pies como al 88 % de la pantalla y cabeza debajo de los paneles de arriba.
       camera.fov = ancho ? 48 : 55;
-      camera.position.set(ancho ? 0.25 : 0.05, 1.45, cuarto.posAvatar.z + 3.45);
-      camera.lookAt(ancho ? 0.25 : 0.05, 1.36, cuarto.posAvatar.z);
+      // iPhone chico (SE o mini, menos de 360 px): el panel izquierdo crece, así que el avatar se pasa a la derecha y se ve un poco más chico.
+      const chico = W < 360;
+      const cx = ancho ? 0.25 : chico ? -0.56 : 0.05;
+      camera.position.set(cx, chico ? 1.55 : 1.45, cuarto.posAvatar.z + (chico ? 3.9 : 3.45));
+      camera.lookAt(cx, chico ? 1.5 : 1.36, cuarto.posAvatar.z);
       camera.updateProjectionMatrix();
     }
     const reloj = new THREE.Clock();
@@ -2774,6 +3243,7 @@ details.mas[open] { display: flex; flex-direction: column; gap: 14px; }
 
   /* ===== Arranque ===== */
   document.getElementById('banner-storage').hidden = storageOK;
+  copiaAutomatica();
   ir((location.hash || '#inicio').slice(1), true);
   setTimeout(cargarAvatar3D, 150);
 
